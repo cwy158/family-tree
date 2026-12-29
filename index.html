@@ -815,6 +815,28 @@
             }
             if (clean && !relationKeys.has(key)) { relationKeys.add(key); relations.push(clean); }
           }
+          // Parent-child edges must form a DAG; otherwise kinship paths are ambiguous.
+          const childAdj = new Map(Object.keys(people).map((id) => [id, []]));
+          const indegree = new Map(Object.keys(people).map((id) => [id, 0]));
+          for (const rel of relations) {
+            if (rel.type !== "parent") continue;
+            childAdj.get(rel.parentId).push(rel.childId);
+            indegree.set(rel.childId, indegree.get(rel.childId) + 1);
+          }
+          const roots = [];
+          for (const [id, degree] of indegree) if (degree === 0) roots.push(id);
+          let visited = 0;
+          for (let head = 0; head < roots.length; head++) {
+            const id = roots[head];
+            visited++;
+            for (const childId of childAdj.get(id)) {
+              const nextDegree = indegree.get(childId) - 1;
+              indegree.set(childId, nextDegree);
+              if (nextDegree === 0) roots.push(childId);
+            }
+          }
+          if (visited !== Object.keys(people).length) throw new Error("parent relations contain a cycle");
+
           const layout = d.layout && typeof d.layout === "object" ? d.layout : {};
           const centerId = typeof d.centerId === "string" && people[d.centerId] ? d.centerId : Object.keys(people)[0];
           out.push({
@@ -1128,73 +1150,103 @@
         return pos;
       }
 
+      const pathCache = new WeakMap();
       function findPath(a, b) {
         const data = worldData();
         if (!a || !b || !data.people[a] || !data.people[b]) return null;
         if (a === b) return [a];
-        const adjacency = getAdjacency(data);
-        const bfs = (allowSpouse) => {
-          const queue = [a];
-          const previous = new Map([[a, null]]);
-          for (let head = 0; head < queue.length; head++) {
-            const current = queue[head];
-            for (const edge of adjacency.get(current) || []) {
-              if (!allowSpouse && edge.direction === "spouse") continue;
-              if (previous.has(edge.id)) continue;
-              previous.set(edge.id, current);
-              if (edge.id === b) {
-                const path = [b];
-                let cursor = current;
-                while (cursor !== null) { path.push(cursor); cursor = previous.get(cursor); }
-                return path.reverse();
-              }
-              queue.push(edge.id);
-            }
-          }
-          return null;
-        };
-        // 路径归一化：若两步路径经过共同子女绕行（如 u -> 子女 -> v），且 u 与 v 本身是配偶，
-        // 则折叠为直连配偶边（u -> v），避免跨谱称谓退化为“儿子的母亲的父亲”等生硬链条。
-        const normalizePath = (rawPath) => {
-          if (!rawPath || rawPath.length < 3) return rawPath;
-          const p = rawPath.slice();
-          let changed = true;
-          while (changed) {
-            changed = false;
-            for (let i = 0; i < p.length - 2; i++) {
-              const u = p[i], mid = p[i + 1], v = p[i + 2];
-              if (u === v) {
-                p.splice(i + 1, 2);
-                changed = true;
-                break;
-              }
-              if (hasParentRelation(u, mid, data) && hasParentRelation(v, mid, data) && hasSpouseRelation(u, v, data)) {
-                p.splice(i + 1, 1);
-                changed = true;
-                break;
-              }
-            }
-          }
-          return p;
-        };
 
-        return normalizePath(bfs(false) || bfs(true));
+        let cached = pathCache.get(data);
+        if (!cached || cached.version !== dataVersion) {
+          cached = { version: dataVersion, byStart: new Map() };
+          pathCache.set(data, cached);
+        }
+        if (!cached.byStart.has(a)) {
+          const adjacency = getAdjacency(data);
+          const bfs = (allowSpouse) => {
+            const queue = [a];
+            const previous = new Map([[a, null]]);
+            for (let head = 0; head < queue.length; head++) {
+              const current = queue[head];
+              for (const edge of adjacency.get(current) || []) {
+                if (!allowSpouse && edge.direction === "spouse") continue;
+                if (previous.has(edge.id)) continue;
+                previous.set(edge.id, current);
+                queue.push(edge.id);
+              }
+            }
+            return previous;
+          };
+          const bloodPrevious = bfs(false);
+          const anyPrevious = bfs(true);
+          const reconstruct = (previous, target) => {
+            if (!previous.has(target)) return null;
+            const path = [];
+            for (let cursor = target; cursor !== null; cursor = previous.get(cursor)) path.push(cursor);
+            return path.reverse();
+          };
+          const normalizePath = (rawPath) => {
+            if (!rawPath || rawPath.length < 3) return rawPath;
+            const p = rawPath.slice();
+            let changed = true;
+            while (changed) {
+              changed = false;
+              for (let i = 0; i < p.length - 2; i++) {
+                const u = p[i], mid = p[i + 1], v = p[i + 2];
+                if (u === v) {
+                  p.splice(i + 1, 2);
+                  changed = true;
+                  break;
+                }
+                if (hasParentRelation(u, mid, data) && hasParentRelation(v, mid, data) && hasSpouseRelation(u, v, data)) {
+                  p.splice(i + 1, 1);
+                  changed = true;
+                  break;
+                }
+              }
+            }
+            return p;
+          };
+          const paths = new Map();
+          for (const id of Object.keys(data.people)) {
+            const rawPath = reconstruct(bloodPrevious, id) || reconstruct(anyPrevious, id);
+            if (rawPath) paths.set(id, normalizePath(rawPath));
+          }
+          cached.byStart.set(a, paths);
+        }
+        return cached.byStart.get(a).get(b) || null;
       }
 
       /* ============ 中国传统亲属称谓推算引擎 ============ */
       // 原子代码：f(父) m(母) p(父母/未知) s(子) d(女) c(子女/未知) h(夫) w(妻) x(配偶/未知)
-      function stepCode(fromId, toId, data) {
-        const g = data.people[toId]?.gender || "unknown";
+      const stepCodeCache = new WeakMap();
+      function getStepCodeMap(data) {
+        const cached = stepCodeCache.get(data);
+        if (cached && cached.version === dataVersion) return cached.map;
+        const map = new Map();
+        const set = (from, to, code) => {
+          if (!map.has(from)) map.set(from, new Map());
+          if (!map.get(from).has(to)) map.get(from).set(to, code);
+        };
         for (const r of data.relations) {
-          if (r.type === "spouse" && ((r.a === fromId && r.b === toId) || (r.a === toId && r.b === fromId))) {
-            return g === "female" ? "w" : g === "male" ? "h" : "x";
-          }
-          if (r.type === "parent") {
-            if (r.childId === fromId && r.parentId === toId) return g === "female" ? "m" : g === "male" ? "f" : "p";
-            if (r.parentId === fromId && r.childId === toId) return g === "female" ? "d" : g === "male" ? "s" : "c";
+          if (r.type === "spouse") {
+            const ga = data.people[r.a]?.gender || "unknown";
+            const gb = data.people[r.b]?.gender || "unknown";
+            set(r.a, r.b, gb === "female" ? "w" : gb === "male" ? "h" : "x");
+            set(r.b, r.a, ga === "female" ? "w" : ga === "male" ? "h" : "x");
+          } else if (r.type === "parent") {
+            const gp = data.people[r.parentId]?.gender || "unknown";
+            const gc = data.people[r.childId]?.gender || "unknown";
+            set(r.childId, r.parentId, gp === "female" ? "m" : gp === "male" ? "f" : "p");
+            set(r.parentId, r.childId, gc === "female" ? "d" : gc === "male" ? "s" : "c");
           }
         }
-        return "";
+        stepCodeCache.set(data, { version: dataVersion, map });
+        return map;
+      }
+
+      function stepCode(fromId, toId, data) {
+        return getStepCodeMap(data).get(fromId)?.get(toId) || "";
       }
 
       function ageOrder(referenceId, targetId, data) {
