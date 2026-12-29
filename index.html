@@ -1226,7 +1226,7 @@
         const map = new Map();
         const set = (from, to, code) => {
           if (!map.has(from)) map.set(from, new Map());
-          map.get(from).set(to, code);
+          if (!map.get(from).has(to)) map.get(from).set(to, code);
         };
         for (const r of data.relations) {
           if (r.type === "spouse") {
