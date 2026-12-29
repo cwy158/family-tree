@@ -402,6 +402,7 @@
           <button id="undoBtn" disabled>撤销</button>
           <button id="redoBtn" disabled>重做</button>
           <button id="resetDemoBtn">恢复示例</button>
+          <button id="newBlankBtn" class="warm">从零新建</button>
         </div>
         <div class="btn-row">
           <button id="exportBtn">导出 JSON</button>
@@ -505,7 +506,13 @@
           searchPlaceholder: "搜索姓名或字辈…", densityCozy: "密度：舒展", densityCompact: "密度：紧凑",
           clearSel: "清空选择", modeAxis: "显示：立体轴旋转", modeFlat: "显示：同一平面",
           kinshipHint: "单击两人查看传统称谓与路径；长按或右键人物卡片打开修改面板。",
-          undo: "撤销", redo: "重做", resetDemo: "恢复示例", exportBtn: "导出 JSON", importBtn: "导入 JSON",
+          undo: "撤销", redo: "重做", resetDemo: "恢复示例", newBlank: "从零新建", exportBtn: "导出 JSON", importBtn: "导入 JSON",
+          newBlankConfirm: "确定清除当前页面家谱，从零开始创建自己的家谱吗？此操作可撤销。",
+          newBlankTreePrompt: "请输入新家谱名称：",
+          newBlankRootPrompt: "请输入第一位成员（中心人物）姓名：",
+          newBlankDefaultTree: "我的家谱",
+          newBlankDefaultRoot: "我",
+          newBlankDone: (name) => `已创建空白家谱「${name}」，可在右侧编辑信息并添加亲属`,
           save: "保存修改", setCenter: "设为中心", del: "删除", addRel: "添加并连线",
           saved: "已保存", toastModeFlat: "已切换到：同一平面", toastModeAxis: "已切换到：立体轴旋转",
           self: "本人", call: (a, b) => `${a} 称呼 ${b}`, noPath: "暂无连线",
@@ -539,7 +546,13 @@
           searchPlaceholder: "搜尋姓名或字輩…", densityCozy: "密度：舒展", densityCompact: "密度：緊湊",
           clearSel: "清除選擇", modeAxis: "顯示：立體軸旋轉", modeFlat: "顯示：同一平面",
           kinshipHint: "單擊兩人查看傳統稱謂與路徑；長按或右鍵人物卡片開啟修改面板。",
-          undo: "復原", redo: "重做", resetDemo: "恢復範例", exportBtn: "匯出 JSON", importBtn: "匯入 JSON",
+          undo: "復原", redo: "重做", resetDemo: "恢復範例", newBlank: "從零新建", exportBtn: "匯出 JSON", importBtn: "匯入 JSON",
+          newBlankConfirm: "確定清除目前頁面家譜，從零開始建立自己的家譜嗎？此操作可復原。",
+          newBlankTreePrompt: "請輸入新家譜名稱：",
+          newBlankRootPrompt: "請輸入第一位成員（中心人物）姓名：",
+          newBlankDefaultTree: "我的家譜",
+          newBlankDefaultRoot: "我",
+          newBlankDone: (name) => `已建立空白家譜「${name}」，可在右側編輯資訊並新增親屬`,
           save: "儲存修改", setCenter: "設為中心", del: "刪除", addRel: "新增並連線",
           saved: "已儲存", toastModeFlat: "已切換到：同一平面", toastModeAxis: "已切換到：立體軸旋轉",
           self: "本人", call: (a, b) => `${a} 稱呼 ${b}`, noPath: "暫無連線",
@@ -573,7 +586,13 @@
           searchPlaceholder: "Search name or generation…", densityCozy: "Density: Cozy", densityCompact: "Density: Compact",
           clearSel: "Clear", modeAxis: "View: 3D Axis", modeFlat: "View: Flat Plane",
           kinshipHint: "Click or press Enter on 2 people for kinship; long-press or right-click a card to edit.",
-          undo: "Undo", redo: "Redo", resetDemo: "Reset Demo", exportBtn: "Export JSON", importBtn: "Import JSON",
+          undo: "Undo", redo: "Redo", resetDemo: "Reset Demo", newBlank: "New Blank", exportBtn: "Export JSON", importBtn: "Import JSON",
+          newBlankConfirm: "Clear the current family tree and start from scratch? This can be undone.",
+          newBlankTreePrompt: "Enter a name for your new family tree:",
+          newBlankRootPrompt: "Enter the first member's (center person) name:",
+          newBlankDefaultTree: "My Family Tree",
+          newBlankDefaultRoot: "Me",
+          newBlankDone: (name) => `Created blank tree "${name}". Edit details and add relatives on the right.`,
           save: "Save", setCenter: "Set Center", del: "Delete", addRel: "Add Relative",
           saved: "Saved", toastModeFlat: "Switched to Flat Plane", toastModeAxis: "Switched to 3D Axis",
           self: "Self", call: (a, b) => `${a} → ${b}`, noPath: "No connection",
@@ -1576,6 +1595,7 @@
         $("undoBtn").textContent = t.undo;
         $("redoBtn").textContent = t.redo;
         $("resetDemoBtn").textContent = t.resetDemo;
+        $("newBlankBtn").textContent = t.newBlank;
         $("exportBtn").textContent = t.exportBtn;
         $("importBtn").textContent = t.importBtn;
         $("exportPngBtn").textContent = t.exportPngBtn;
@@ -2026,6 +2046,48 @@
         firstId = secondId = editorId = null;
         commitChange();
         render(); fitAll();
+      });
+      $("newBlankBtn").addEventListener("click", () => {
+        const t = T();
+        if (!window.confirm(t.newBlankConfirm)) return;
+        const treeInput = window.prompt(t.newBlankTreePrompt, t.newBlankDefaultTree);
+        if (treeInput === null) return;
+        const rootInput = window.prompt(t.newBlankRootPrompt, t.newBlankDefaultRoot);
+        if (rootInput === null) return;
+        const treeName = (treeInput.trim() || t.newBlankDefaultTree).slice(0, 200);
+        const rootName = (rootInput.trim() || t.newBlankDefaultRoot).slice(0, 200);
+        const rootId = generateId("p_");
+        const people = Object.create(null);
+        people[rootId] = {
+          id: rootId,
+          name: rootName,
+          generation: "",
+          gender: "unknown",
+          birthYear: "",
+          note: ""
+        };
+        cancelSpin();
+        pushHistory();
+        pages = [{
+          id: generateId("pg_"),
+          name: treeName,
+          axis: null,
+          data: {
+            centerId: rootId,
+            layout: { hGap: 200, vGap: 150, density: "comfortable", displayMode: "axis" },
+            people,
+            relations: []
+          }
+        }];
+        activeIndex = 0;
+        firstId = secondId = null;
+        searchQuery = "";
+        $("searchInput").value = "";
+        commitChange();
+        render();
+        centerOnCenter();
+        openEditor(rootId);
+        toast(t.newBlankDone(treeName));
       });
       async function downloadBlob(blob, filename) {
         if (typeof window.showSaveFilePicker === "function") {
