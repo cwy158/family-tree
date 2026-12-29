@@ -1,0 +1,115 @@
+[
+  {
+    "id": "p_li",
+    "name": "李氏外家谱",
+    "axis": "p_jian_pei",
+    "data": {
+      "centerId": "p_jian_pei",
+      "layout": {
+        "hGap": 200,
+        "vGap": 150,
+        "density": "comfortable",
+        "displayMode": "axis"
+      },
+      "people": {
+        "p_li_ye": {
+          "id": "p_li_ye",
+          "name": "李福昌",
+          "generation": "福",
+          "gender": "male",
+          "birthYear": 1912,
+          "note": "李秀英祖父"
+        },
+        "p_li_nai": {
+          "id": "p_li_nai",
+          "name": "赵翠芬",
+          "generation": "",
+          "gender": "female",
+          "birthYear": 1915,
+          "note": "李秀英祖母"
+        },
+        "p_li_bo": {
+          "id": "p_li_bo",
+          "name": "李振明",
+          "generation": "振",
+          "gender": "male",
+          "birthYear": 1935,
+          "note": "李秀英伯父"
+        },
+        "p_li_fu": {
+          "id": "p_li_fu",
+          "name": "李振华",
+          "generation": "振",
+          "gender": "male",
+          "birthYear": 1938,
+          "note": "李秀英之父"
+        },
+        "p_li_mu": {
+          "id": "p_li_mu",
+          "name": "周淑兰",
+          "generation": "",
+          "gender": "female",
+          "birthYear": 1940,
+          "note": "李秀英之母"
+        },
+        "p_li_xiong": {
+          "id": "p_li_xiong",
+          "name": "李志刚",
+          "generation": "志",
+          "gender": "male",
+          "birthYear": 1961,
+          "note": "李秀英之兄"
+        },
+        "p_jian_pei": {
+          "id": "p_jian_pei",
+          "name": "李秀英",
+          "generation": "",
+          "gender": "female",
+          "birthYear": 1964,
+          "note": "母亲（跨谱桥梁轴心）",
+          "trees": ["张氏本谱", "李氏外家谱"]
+        },
+        "p_li_mei": {
+          "id": "p_li_mei",
+          "name": "李秀梅",
+          "generation": "",
+          "gender": "female",
+          "birthYear": 1967,
+          "note": "李秀英之妹"
+        },
+        "p_li_zhi": {
+          "id": "p_li_zhi",
+          "name": "李浩然",
+          "generation": "浩",
+          "gender": "male",
+          "birthYear": 1989,
+          "note": "李志刚之子"
+        },
+        "p_li_sheng": {
+          "id": "p_li_sheng",
+          "name": "林小雨",
+          "generation": "",
+          "gender": "female",
+          "birthYear": 1993,
+          "note": "李秀梅之女"
+        }
+      },
+      "relations": [
+        { "type": "spouse", "a": "p_li_ye", "b": "p_li_nai" },
+        { "type": "parent", "parentId": "p_li_ye", "childId": "p_li_bo" },
+        { "type": "parent", "parentId": "p_li_nai", "childId": "p_li_bo" },
+        { "type": "parent", "parentId": "p_li_ye", "childId": "p_li_fu" },
+        { "type": "parent", "parentId": "p_li_nai", "childId": "p_li_fu" },
+        { "type": "spouse", "a": "p_li_fu", "b": "p_li_mu" },
+        { "type": "parent", "parentId": "p_li_fu", "childId": "p_li_xiong" },
+        { "type": "parent", "parentId": "p_li_mu", "childId": "p_li_xiong" },
+        { "type": "parent", "parentId": "p_li_fu", "childId": "p_jian_pei" },
+        { "type": "parent", "parentId": "p_li_mu", "childId": "p_jian_pei" },
+        { "type": "parent", "parentId": "p_li_fu", "childId": "p_li_mei" },
+        { "type": "parent", "parentId": "p_li_mu", "childId": "p_li_mei" },
+        { "type": "parent", "parentId": "p_li_xiong", "childId": "p_li_zhi" },
+        { "type": "parent", "parentId": "p_li_mei", "childId": "p_li_sheng" }
+      ]
+    }
+  }
+]

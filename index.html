@@ -1,0 +1,2861 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>族谱 · 跨谱同人链接版（传统称谓版）</title>
+  <style>
+    :root {
+      --bg-paper: #f7f4ed;
+      --bg-panel: #fdfbf7;
+      --bg-card: #ffffff;
+      --bg-subtle: #efeae0;
+      --ink-main: #24211d;
+      --ink-muted: #686157;
+      --line-base: #c9c0b1;
+      --line-spouse: #c45c5c;
+      --line-bridge: #7a5c8a;
+      --line-active: #2c5e63;
+      --accent-primary: #2c5e63;
+      --accent-primary-soft: #e6f0f0;
+      --accent-warm: #9e563a;
+      --accent-warm-soft: #faece6;
+      --accent-bridge: #6d4c7d;
+      --accent-bridge-soft: #f2ebf6;
+      --gender-male: #2b6cb0;
+      --gender-female: #c53030;
+      --border-light: #e3dcd0;
+      --shadow-card: 0 4px 14px rgba(36, 33, 29, 0.08);
+      --shadow-active: 0 8px 24px rgba(44, 94, 99, 0.18);
+      --shadow-float: 0 8px 28px rgba(36, 33, 29, 0.14);
+      --radius-card: 12px;
+      --radius-btn: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background: var(--bg-paper);
+      color: var(--ink-main);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.2;
+      padding: 7px 11px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border-light);
+      background: var(--bg-card);
+      color: var(--ink-main);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    button:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--line-base); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
+    button.primary:hover:not(:disabled) { background: #234b4f; }
+    button.warm { background: var(--accent-warm-soft); border-color: #deb5a5; color: var(--accent-warm); }
+    button.bridge { background: var(--accent-bridge-soft); border-color: #cbb7d6; color: var(--accent-bridge); }
+    button.danger { color: #9e2f2b; border-color: #e4bdbb; background: #fdf4f4; }
+
+    .canvas-area {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 1px 1px, rgba(141, 132, 119, 0.18) 1px, transparent 0);
+      background-size: 24px 24px;
+      cursor: grab;
+      touch-action: none;
+    }
+    .canvas-area.panning { cursor: grabbing; }
+
+    .stage { position: absolute; inset: 0; }
+    .viewport { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+
+    .axis-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      border-left: 2px dashed var(--line-bridge);
+      opacity: 0.28;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .axis-line[hidden] { display: none; }
+
+    svg.edges-layer { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+    .edge-path { fill: none; stroke: var(--line-base); stroke-width: 2; transition: stroke 0.15s ease, stroke-width 0.15s ease, opacity 0.15s ease; }
+    .edge-path.spouse { stroke: var(--line-spouse); stroke-dasharray: 5 4; }
+    .edge-path.dimmed { opacity: 0.22; }
+    .edge-path.highlighted { stroke: var(--line-active); stroke-width: 3.2; stroke-dasharray: none; opacity: 1; }
+
+    .node-card {
+      position: absolute;
+      width: 166px;
+      height: 92px;
+      padding: 10px 12px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-light);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, opacity 0.15s ease;
+    }
+    .node-card:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+    .node-card.compact { width: 146px; height: 76px; padding: 7px 10px; border-radius: 10px; }
+    .node-card:hover { border-color: #b7aca0; transform: translateY(-1px); }
+    .node-card.center-person { border-color: #8c6239; background: #fffdf8; }
+    .node-card.role-first { border-color: var(--accent-primary); box-shadow: var(--shadow-active); }
+    .node-card.role-second { border-color: var(--accent-warm); box-shadow: 0 8px 22px rgba(158, 86, 58, 0.16); }
+    .node-card.highlighted { border-color: var(--accent-primary); }
+    .node-card.dimmed { opacity: 0.4; }
+
+    .node-badges { display: flex; gap: 4px; margin-bottom: 5px; height: 16px; overflow: hidden; white-space: nowrap; }
+    .mini-badge { font-size: 10px; padding: 1px 6px; border-radius: 999px; font-weight: 600; line-height: 1.4; }
+    .badge-center { background: #f2e6d5; color: #784c20; }
+    .badge-first { background: var(--accent-primary-soft); color: var(--accent-primary); }
+    .badge-second { background: var(--accent-warm-soft); color: var(--accent-warm); }
+    .badge-bridge { background: var(--accent-bridge-soft); color: var(--accent-bridge); }
+
+    .node-name { font-size: 15px; font-weight: 700; color: var(--ink-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-name.gender-male { color: var(--gender-male); }
+    .node-name.gender-female { color: var(--gender-female); }
+    .node-meta { margin-top: 4px; font-size: 12px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-meta span { margin-right: 6px; }
+    .node-generation { color: var(--accent-warm); font-weight: 600; }
+    .node-kinship { color: var(--accent-primary); font-weight: 600; }
+
+    .node-avatar {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid rgba(36, 33, 29, 0.14);
+      pointer-events: none;
+    }
+    .node-card.compact .node-avatar { width: 28px; height: 28px; top: 7px; right: 7px; border-radius: 6px; }
+    .node-card.has-avatar .node-name,
+    .node-card.has-avatar .node-badges { padding-right: 40px; }
+    .node-card.compact.has-avatar .node-name,
+    .node-card.compact.has-avatar .node-badges { padding-right: 34px; }
+
+    .node-card.has-photo-card {
+      background-color: #2c2722;
+      background-size: cover;
+      background-position: center;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .node-card.has-photo-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(20, 17, 14, 0.86) 0%, rgba(20, 17, 14, 0.36) 52%, rgba(20, 17, 14, 0.12) 100%);
+      pointer-events: none;
+    }
+    .node-card.has-photo-card > * { position: relative; z-index: 1; }
+    .node-card.has-photo-card .node-badges { position: absolute; top: 8px; left: 10px; right: 10px; margin-bottom: 0; }
+    .node-card.has-photo-card .node-name,
+    .node-card.has-photo-card .node-name.gender-male,
+    .node-card.has-photo-card .node-name.gender-female { color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55); }
+    .node-card.has-photo-card .node-meta { color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); }
+    .node-card.has-photo-card .node-generation { color: #ffd4b0; }
+    .node-card.has-photo-card .node-kinship { color: #bfeae8; }
+
+    .photo-editor {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .photo-preview {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      border: 1px dashed var(--line-base);
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: var(--ink-muted);
+      overflow: hidden;
+      flex-shrink: 0;
+      text-align: center;
+    }
+    .photo-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .photo-actions { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+    .photo-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-main); cursor: pointer; }
+    .photo-check input { margin: 0; }
+
+    .plane-bar {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      max-width: calc(100vw - 120px);
+      overflow-x: auto;
+      white-space: nowrap;
+      background: rgba(253, 251, 247, 0.95);
+      backdrop-filter: blur(6px);
+      border: 1px solid #cbb7d6;
+      border-radius: 999px;
+      box-shadow: var(--shadow-float);
+    }
+    .plane-bar[hidden] { display: none; }
+    .plane-bar button { border-radius: 999px; padding: 5px 10px; font-size: 12.5px; }
+    .plane-bar button.active { background: var(--accent-bridge); border-color: var(--accent-bridge); color: #fff; font-weight: 600; }
+
+    .mini-kin {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 30;
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      padding: 10px 18px;
+      background: rgba(253, 251, 247, 0.96);
+      backdrop-filter: blur(6px);
+      border: 1px solid #bfd7d9;
+      border-radius: 12px;
+      box-shadow: var(--shadow-active);
+      font-size: 13.5px;
+      line-height: 1.65;
+      text-align: center;
+    }
+    .mini-kin strong { color: var(--accent-primary); font-size: 15.5px; }
+    .mini-kin[hidden] { display: none; }
+
+    .edge-toggles {
+      position: fixed;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .edge-btn {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border-radius: 12px;
+      background: rgba(253, 251, 247, 0.96);
+      border: 1px solid var(--border-light);
+      box-shadow: var(--shadow-float);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 340px;
+      max-width: 90vw;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-light);
+      box-shadow: -8px 0 30px rgba(36, 33, 29, 0.14);
+      z-index: 50;
+      transform: translateX(100%);
+      transition: transform 0.22s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-card);
+    }
+    .drawer-header h3 { margin: 0; font-size: 15px; }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+    .card-box { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 10px; padding: 12px; }
+    .card-box h4 { margin: 0 0 8px; font-size: 13.5px; }
+
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .field-row { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    label { font-size: 12px; color: var(--ink-muted); }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 13px;
+      border: 1px solid var(--border-light);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--ink-main);
+      outline: none;
+    }
+    textarea { resize: vertical; min-height: 54px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .hint-muted { font-size: 12px; color: var(--ink-muted); line-height: 1.5; }
+
+    .toast {
+      position: fixed;
+      bottom: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #24211d;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <section class="canvas-area" id="canvasArea">
+    <div class="stage" id="stage">
+      <div class="axis-line" id="axisLine" hidden></div>
+      <div class="viewport" id="viewport">
+        <svg class="edges-layer" id="edgesLayer"></svg>
+        <div id="nodesLayer"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="plane-bar" id="planeBar" hidden></div>
+  <div class="mini-kin" id="miniKin" hidden></div>
+
+  <div class="edge-toggles">
+    <button class="edge-btn" id="openMenuBtn" title="菜单与工具" aria-label="菜单与工具">☰</button>
+    <button class="edge-btn" id="fitCenterBtn" title="回中心" aria-label="回中心">⌖</button>
+    <button class="edge-btn" id="fitAllBtn" title="全图适配" aria-label="全图适配">⤢</button>
+    <button class="edge-btn" id="toggleModeBtn" title="切换 3D 旋转 / 同一平面" aria-label="切换 3D 旋转或同一平面">⟲</button>
+  </div>
+
+  <aside class="drawer" id="menuDrawer">
+    <div class="drawer-header">
+      <h3 id="menuTitle">菜单与工具</h3>
+      <button id="closeMenuBtn">关闭</button>
+    </div>
+    <div class="drawer-body">
+      <div class="card-box">
+        <h4 id="secLangH">语言 / Language</h4>
+        <select id="langSelect">
+          <option value="zh-CN">简体中文</option>
+          <option value="zh-TW">繁體中文</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
+      <div class="card-box">
+        <h4 id="secSearchH">搜索与视图</h4>
+        <input id="searchInput" type="text" placeholder="搜索姓名或字辈…" />
+        <div class="btn-row">
+          <button id="zoomOutBtn">－</button>
+          <button id="zoomInBtn">＋</button>
+          <button id="densityBtn">密度：舒展</button>
+          <button id="clearSelBtn">清空选择</button>
+        </div>
+        <div class="btn-row">
+          <button id="displayModeBtn" class="bridge">显示：立体轴旋转</button>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h4 id="secKinshipH">称呼与操作提示</h4>
+        <div id="kinshipPanel" class="hint-muted">单击两人查看传统称谓与路径；长按或右键人物卡片打开修改面板。</div>
+      </div>
+
+      <div class="card-box">
+        <h4 id="secDataH">数据管理</h4>
+        <div class="btn-row">
+          <button id="undoBtn" disabled>撤销</button>
+          <button id="redoBtn" disabled>重做</button>
+          <button id="resetDemoBtn">恢复示例</button>
+        </div>
+        <div class="btn-row">
+          <button id="exportBtn">导出 JSON</button>
+          <button id="importBtn">导入 JSON</button>
+          <input id="importFileInput" type="file" accept=".json,application/json" style="display:none" />
+        </div>
+        <div class="btn-row">
+          <button id="exportPngBtn">导出图片 (PNG)</button>
+          <button id="exportDocBtn">导出 Word</button>
+          <button id="exportMdBtn">导出 Markdown</button>
+          <button id="exportPdfBtn">打印 / PDF</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <aside class="drawer" id="editorDrawer">
+    <div class="drawer-header">
+      <h3 id="editorTitle">修改成员信息</h3>
+      <button id="closeEditorBtn">关闭</button>
+    </div>
+    <div class="drawer-body">
+      <div class="card-box">
+        <div class="field-grid">
+          <div><label for="editName">姓名</label><input id="editName" type="text" /></div>
+          <div><label for="editGen">字辈</label><input id="editGen" type="text" /></div>
+        </div>
+        <div class="field-grid">
+          <div>
+            <label for="editGender">性别</label>
+            <select id="editGender">
+              <option value="male">男</option>
+              <option value="female">女</option>
+              <option value="unknown">未标注</option>
+            </select>
+          </div>
+          <div><label for="editBirthYear">出生年</label><input id="editBirthYear" type="number" /></div>
+        </div>
+        <div class="field-row">
+          <label for="editNote">备注</label>
+          <textarea id="editNote"></textarea>
+        </div>
+        <div class="field-row">
+          <label id="photoLabel">成员照片</label>
+          <div class="photo-editor">
+            <div class="photo-preview" id="editPhotoPreview">暂无照片</div>
+            <div class="photo-actions">
+              <div class="btn-row" style="margin-top:0">
+                <button type="button" id="uploadPhotoBtn">上传照片</button>
+                <button type="button" id="removePhotoBtn" disabled>移除</button>
+              </div>
+              <label class="photo-check">
+                <input type="checkbox" id="editUsePhotoCard" disabled />
+                <span id="usePhotoCardText">将照片设为卡片</span>
+              </label>
+              <input id="photoFileInput" type="file" accept="image/*" style="display:none" />
+            </div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="primary" id="savePersonBtn">保存修改</button>
+          <button class="warm" id="setCenterBtn">设为中心</button>
+          <button class="danger" id="deletePersonBtn">删除</button>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h4 id="addRelH">添加亲属</h4>
+        <div class="field-grid">
+          <div>
+            <label for="newRelType">关系</label>
+            <select id="newRelType">
+              <option value="father">父亲</option>
+              <option value="mother">母亲</option>
+              <option value="spouse">配偶</option>
+              <option value="son" selected>儿子</option>
+              <option value="daughter">女儿</option>
+            </select>
+          </div>
+          <div><label for="newRelName">姓名</label><input id="newRelName" type="text" /></div>
+        </div>
+        <div class="btn-row">
+          <button class="primary" id="addRelativeBtn">添加并连线</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "FAMILY_TREE_STANDALONE_V1";
+      const LANG_KEY = STORAGE_KEY + "_LANG";
+      const MIN_SCALE = 0.25;
+      const MAX_SCALE = 2.0;
+
+      const I18N = {
+        "zh-CN": {
+          menuTitle: "菜单与工具", close: "关闭", editorTitle: "修改成员信息",
+          searchPlaceholder: "搜索姓名或字辈…", densityCozy: "密度：舒展", densityCompact: "密度：紧凑",
+          clearSel: "清空选择", modeAxis: "显示：立体轴旋转", modeFlat: "显示：同一平面",
+          kinshipHint: "单击两人查看传统称谓与路径；长按或右键人物卡片打开修改面板。",
+          undo: "撤销", redo: "重做", resetDemo: "恢复示例", exportBtn: "导出 JSON", importBtn: "导入 JSON",
+          save: "保存修改", setCenter: "设为中心", del: "删除", addRel: "添加并连线",
+          saved: "已保存", toastModeFlat: "已切换到：同一平面", toastModeAxis: "已切换到：立体轴旋转",
+          self: "本人", call: (a, b) => `${a} 称呼 ${b}`, noPath: "暂无连线",
+          nameLabel: "姓名", genLabel: "字辈", genderLabel: "性别", birthYearLabel: "出生年", noteLabel: "备注",
+          male: "男", female: "女", unknownGender: "未标注",
+          relTypeLabel: "关系", relNameLabel: "姓名", addRelTitle: "添加亲属",
+          father: "父亲", mother: "母亲", spouse: "配偶", son: "儿子", daughter: "女儿",
+          secLang: "语言 / Language", secSearch: "搜索与视图", secKinship: "称呼与操作提示", secData: "数据管理",
+          unnamed: "未命名",
+          exportOk: "JSON 备份已导出", exportFail: "导出失败",
+          exportPngBtn: "导出图片 (PNG)", exportDocBtn: "导出 Word", exportMdBtn: "导出 Markdown", exportPdfBtn: "打印 / PDF",
+          exportPngOk: "家谱图片已导出", exportDocOk: "Word 文档已导出", exportMdOk: "Markdown 文档已导出",
+          printBlocked: "浏览器拦截了打印窗口，请允许弹窗后重试",
+          importFail: "导入失败：JSON 不是有效的族谱数据",
+          importTooLarge: "导入失败：文件超过 10 MB 限制",
+          importReadErr: "导入失败：文件读取错误",
+          storageFail: "本地保存失败，请立即导出 JSON 备份",
+          storageRollback: "本地存储失败，已保留导入前的数据",
+          birthYearErr: "出生年份必须是 0～3000 的整数",
+          deleteConfirm: (name, n) => `确定删除“${name}”吗？该人物在 ${n} 个关联族谱中的记录及相关关系都会被删除。此操作可撤销。`,
+          importDone: (s) => `导入完成：新增 ${s.addedPages} 份谱（其中跨系桥梁 ${s.bridgedPages || 0} 份）、合并同族系 ${s.mergedPages} 份，新增成员 ${s.addedPeople} 人、关系 ${s.addedRelations} 条`,
+          importDoneNoStorage: (s) => `导入成功（新增 ${s.addedPages} 份谱 / ${s.addedPeople} 人）；当前环境无法写入本地存储，刷新后会丢失，请及时导出 JSON 备份`,
+          splitDone: (main, other, axis) => `已按血缘自动拆分为两份族谱：${main} / ${other}（通过「${axis}」跨系连接）`,
+          centerBadge: "中心", axisBadge: "跨谱轴",
+          photoLabel: "成员照片", noPhoto: "暂无照片", uploadPhoto: "上传照片", removePhoto: "移除",
+          usePhotoCard: "将照片设为卡片", photoReadFail: "照片读取失败，请换一张图片重试",
+          menuAria: "菜单与工具", fitCenterAria: "回中心", fitAllAria: "全图适配", toggleModeAria: "切换 3D 旋转或同一平面"
+        },
+        "zh-TW": {
+          menuTitle: "選單與工具", close: "關閉", editorTitle: "修改成員資訊",
+          searchPlaceholder: "搜尋姓名或字輩…", densityCozy: "密度：舒展", densityCompact: "密度：緊湊",
+          clearSel: "清除選擇", modeAxis: "顯示：立體軸旋轉", modeFlat: "顯示：同一平面",
+          kinshipHint: "單擊兩人查看傳統稱謂與路徑；長按或右鍵人物卡片開啟修改面板。",
+          undo: "復原", redo: "重做", resetDemo: "恢復範例", exportBtn: "匯出 JSON", importBtn: "匯入 JSON",
+          save: "儲存修改", setCenter: "設為中心", del: "刪除", addRel: "新增並連線",
+          saved: "已儲存", toastModeFlat: "已切換到：同一平面", toastModeAxis: "已切換到：立體軸旋轉",
+          self: "本人", call: (a, b) => `${a} 稱呼 ${b}`, noPath: "暫無連線",
+          nameLabel: "姓名", genLabel: "字輩", genderLabel: "性別", birthYearLabel: "出生年", noteLabel: "備註",
+          male: "男", female: "女", unknownGender: "未標註",
+          relTypeLabel: "關係", relNameLabel: "姓名", addRelTitle: "新增親屬",
+          father: "父親", mother: "母親", spouse: "配偶", son: "兒子", daughter: "女兒",
+          secLang: "語言 / Language", secSearch: "搜尋與視圖", secKinship: "稱謂與操作提示", secData: "數據管理",
+          unnamed: "未命名",
+          exportOk: "JSON 備份已匯出", exportFail: "匯出失敗",
+          exportPngBtn: "匯出圖片 (PNG)", exportDocBtn: "匯出 Word", exportMdBtn: "匯出 Markdown", exportPdfBtn: "列印 / PDF",
+          exportPngOk: "家譜圖片已匯出", exportDocOk: "Word 文件已匯出", exportMdOk: "Markdown 文件已匯出",
+          printBlocked: "瀏覽器攔截了列印視窗，請允許彈窗後重試",
+          importFail: "匯入失敗：JSON 不是有效的族譜數據",
+          importTooLarge: "匯入失敗：檔案超過 10 MB 限制",
+          importReadErr: "匯入失敗：檔案讀取錯誤",
+          storageFail: "本機儲存失敗，請立即匯出 JSON 備份",
+          storageRollback: "本機儲存失敗，已保留匯入前的資料",
+          birthYearErr: "出生年份必須是 0～3000 的整數",
+          deleteConfirm: (name, n) => `確定刪除「${name}」嗎？該人物在 ${n} 個關聯族譜中的紀錄及相關關係都會被刪除。此操作可復原。`,
+          importDone: (s) => `匯入完成：新增 ${s.addedPages} 份譜（其中跨系橋樑 ${s.bridgedPages || 0} 份）、合併同族系 ${s.mergedPages} 份，新增成員 ${s.addedPeople} 人、關係 ${s.addedRelations} 條`,
+          importDoneNoStorage: (s) => `匯入成功（新增 ${s.addedPages} 份譜 / ${s.addedPeople} 人）；目前環境無法寫入本機儲存，重新整理後會遺失，請及時匯出 JSON 備份`,
+          splitDone: (main, other, axis) => `已按血緣自動拆分為兩份族譜：${main} / ${other}（透過「${axis}」跨系連接）`,
+          centerBadge: "中心", axisBadge: "跨譜軸",
+          photoLabel: "成員照片", noPhoto: "暫無照片", uploadPhoto: "上傳照片", removePhoto: "移除",
+          usePhotoCard: "將照片設為卡片", photoReadFail: "照片讀取失敗，請換一張圖片重試",
+          menuAria: "選單與工具", fitCenterAria: "回中心", fitAllAria: "全圖適配", toggleModeAria: "切換 3D 旋轉或同一平面"
+        },
+        en: {
+          menuTitle: "Menu & Tools", close: "Close", editorTitle: "Edit Member",
+          searchPlaceholder: "Search name or generation…", densityCozy: "Density: Cozy", densityCompact: "Density: Compact",
+          clearSel: "Clear", modeAxis: "View: 3D Axis", modeFlat: "View: Flat Plane",
+          kinshipHint: "Click or press Enter on 2 people for kinship; long-press or right-click a card to edit.",
+          undo: "Undo", redo: "Redo", resetDemo: "Reset Demo", exportBtn: "Export JSON", importBtn: "Import JSON",
+          save: "Save", setCenter: "Set Center", del: "Delete", addRel: "Add Relative",
+          saved: "Saved", toastModeFlat: "Switched to Flat Plane", toastModeAxis: "Switched to 3D Axis",
+          self: "Self", call: (a, b) => `${a} → ${b}`, noPath: "No connection",
+          nameLabel: "Name", genLabel: "Generation", genderLabel: "Gender", birthYearLabel: "Birth year", noteLabel: "Note",
+          male: "Male", female: "Female", unknownGender: "Unknown",
+          relTypeLabel: "Relation", relNameLabel: "Name", addRelTitle: "Add Relative",
+          father: "Father", mother: "Mother", spouse: "Spouse", son: "Son", daughter: "Daughter",
+          secLang: "Language", secSearch: "Search & View", secKinship: "Kinship & Tips", secData: "Data",
+          unnamed: "Unnamed",
+          exportOk: "JSON backup exported", exportFail: "Export failed",
+          exportPngBtn: "Export PNG", exportDocBtn: "Export Word", exportMdBtn: "Export Markdown", exportPdfBtn: "Print / PDF",
+          exportPngOk: "Tree image exported", exportDocOk: "Word document exported", exportMdOk: "Markdown document exported",
+          printBlocked: "Popup was blocked; please allow popups to print / save PDF",
+          importFail: "Import failed: not valid family-tree JSON",
+          importTooLarge: "Import failed: file exceeds 10 MB limit",
+          importReadErr: "Import failed: file read error",
+          storageFail: "Local save failed; please export a JSON backup immediately",
+          storageRollback: "Local save failed; previous data was kept",
+          birthYearErr: "Birth year must be an integer between 0 and 3000",
+          deleteConfirm: (name, n) => `Delete "${name}"? Records and relations across ${n} linked tree(s) will be removed. This can be undone.`,
+          importDone: (s) => `Imported: ${s.addedPages} new (${s.bridgedPages || 0} bridged), ${s.mergedPages} merged, +${s.addedPeople} people, +${s.addedRelations} relations`,
+          importDoneNoStorage: (s) => `Imported (${s.addedPages} new tree(s) / ${s.addedPeople} people). Local storage is unavailable, so please export JSON before refreshing.`,
+          splitDone: (main, other, axis) => `Split by lineage into ${main} / ${other} (linked via "${axis}")`,
+          centerBadge: "Center", axisBadge: "Axis",
+          photoLabel: "Photo", noPhoto: "No photo", uploadPhoto: "Upload", removePhoto: "Remove",
+          usePhotoCard: "Use photo as card", photoReadFail: "Failed to load image, please try another file",
+          menuAria: "Menu & Tools", fitCenterAria: "Center view", fitAllAria: "Fit all", toggleModeAria: "Toggle 3D axis or flat plane"
+        }
+      };
+
+      const DEMO_PAGES = [
+        {
+          id: "p_zhang",
+          name: "张氏本谱",
+          axis: "p_ming_pei",
+          data: {
+            centerId: "p_ming",
+            layout: { hGap: 200, vGap: 150, density: "comfortable", displayMode: "axis" },
+            people: {
+              p_de_fu: { id: "p_de_fu", name: "张德山", generation: "德", gender: "male", birthYear: 1936, note: "祖父" },
+              p_de_mu: { id: "p_de_mu", name: "王桂兰", generation: "", gender: "female", birthYear: 1939, note: "祖母" },
+              p_jian_da: { id: "p_jian_da", name: "张建军", generation: "建", gender: "male", birthYear: 1959, note: "伯父" },
+              p_jian_fu: { id: "p_jian_fu", name: "张建国", generation: "建", gender: "male", birthYear: 1962, note: "父亲" },
+              p_jian_pei: { id: "p_jian_pei", name: "李秀英", generation: "", gender: "female", birthYear: 1964, note: "母亲" },
+              p_ming: { id: "p_ming", name: "张明", generation: "明", gender: "male", birthYear: 1990, note: "中心人物" },
+              p_ming_pei: { id: "p_ming_pei", name: "陈晓", generation: "", gender: "female", birthYear: 1991, note: "跨谱桥梁轴心", trees: ["张氏本谱", "陈氏外家谱"] },
+              p_bang_zi: { id: "p_bang_zi", name: "张子轩", generation: "邦", gender: "male", birthYear: 2018, note: "儿子" }
+            },
+            relations: [
+              { type: "spouse", a: "p_de_fu", b: "p_de_mu" },
+              { type: "parent", parentId: "p_de_fu", childId: "p_jian_da" },
+              { type: "parent", parentId: "p_de_mu", childId: "p_jian_da" },
+              { type: "parent", parentId: "p_de_fu", childId: "p_jian_fu" },
+              { type: "parent", parentId: "p_de_mu", childId: "p_jian_fu" },
+              { type: "spouse", a: "p_jian_fu", b: "p_jian_pei" },
+              { type: "parent", parentId: "p_jian_fu", childId: "p_ming" },
+              { type: "parent", parentId: "p_jian_pei", childId: "p_ming" },
+              { type: "spouse", a: "p_ming", b: "p_ming_pei" },
+              { type: "parent", parentId: "p_ming", childId: "p_bang_zi" },
+              { type: "parent", parentId: "p_ming_pei", childId: "p_bang_zi" }
+            ]
+          }
+        },
+        {
+          id: "p_chen",
+          name: "陈氏外家谱",
+          axis: "p_ming_pei",
+          data: {
+            centerId: "p_ming_pei",
+            layout: { hGap: 200, vGap: 150, density: "comfortable", displayMode: "axis" },
+            people: {
+              p_chen_fu: { id: "p_chen_fu", name: "陈建华", generation: "", gender: "male", birthYear: 1963, note: "陈晓之父" },
+              p_chen_mu: { id: "p_chen_mu", name: "刘芳", generation: "", gender: "female", birthYear: 1965, note: "陈晓之母" },
+              p_ming_pei: { id: "p_ming_pei", name: "陈晓", generation: "", gender: "female", birthYear: 1991, note: "跨谱桥梁轴心", trees: ["张氏本谱", "陈氏外家谱"] },
+              p_chen_di: { id: "p_chen_di", name: "陈宇", generation: "", gender: "male", birthYear: 1995, note: "陈晓之弟" }
+            },
+            relations: [
+              { type: "spouse", a: "p_chen_fu", b: "p_chen_mu" },
+              { type: "parent", parentId: "p_chen_fu", childId: "p_ming_pei" },
+              { type: "parent", parentId: "p_chen_mu", childId: "p_ming_pei" },
+              { type: "parent", parentId: "p_chen_fu", childId: "p_chen_di" },
+              { type: "parent", parentId: "p_chen_mu", childId: "p_chen_di" }
+            ]
+          }
+        }
+      ];
+
+      let lang = "zh-CN";
+      try { const storedLang = localStorage.getItem(LANG_KEY); if (I18N[storedLang]) lang = storedLang; } catch (e) {}
+      const T = () => I18N[lang] || I18N["zh-CN"];
+      const clone = (o) => JSON.parse(JSON.stringify(o));
+
+      const HISTORY_LIMIT = 30;
+      const IMPORT_LIMIT_BYTES = 10 * 1024 * 1024;
+      const IMPORT_LIMIT_PAGES = 200;
+      const IMPORT_LIMIT_PEOPLE = 50000;
+      const IMPORT_LIMIT_RELATIONS = 200000;
+
+      let dataVersion = 1;
+      function markDataChanged() { dataVersion++; }
+
+      function generateId(prefix = "p_") {
+        return prefix + (typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+      }
+
+      let pages = loadPages();
+      let activeIndex = 0;
+      let historyStack = [];
+      let redoStack = [];
+      let storageWarningShown = false;
+      let firstId = null;
+      let secondId = null;
+      let editorId = null;
+      let editorDraftPhoto = null;
+      let searchQuery = "";
+      let scale = 1;
+      let panX = 0;
+      let panY = 0;
+      let spinAngle = null;
+      let spinFrame = 0;
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        canvasArea: $("canvasArea"), stage: $("stage"), axisLine: $("axisLine"),
+        viewport: $("viewport"), edgesLayer: $("edgesLayer"), nodesLayer: $("nodesLayer"),
+        planeBar: $("planeBar"), miniKin: $("miniKin"),
+        menuDrawer: $("menuDrawer"), editorDrawer: $("editorDrawer"),
+        toast: $("toast")
+      };
+
+      function loadPages() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+          if (saved) return sanitizePages(saved);
+        } catch (e) {
+          console.warn("族谱本地数据读取失败，已载入示例数据。", e);
+        }
+        return clone(DEMO_PAGES);
+      }
+
+      function isValidPhotoDataUrl(s) {
+        return typeof s === "string" && s.length > 0 && s.length <= 450000 &&
+          /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+      }
+
+      function assertSameIdentity(existing, incoming, pid) {
+        if (!existing) return;
+        if (existing.name !== incoming.name ||
+            (existing.gender !== "unknown" && incoming.gender !== "unknown" && existing.gender !== incoming.gender) ||
+            (existing.birthYear !== "" && incoming.birthYear !== "" && existing.birthYear !== incoming.birthYear)) {
+          throw new Error("cross-tree identity conflict: " + pid);
+        }
+      }
+
+      function sanitizePages(input) {
+        if (!Array.isArray(input) || !input.length || input.length > IMPORT_LIMIT_PAGES) {
+          throw new Error("pages must be a non-empty array within the limit");
+        }
+        const out = [];
+        const pageIds = new Set();
+        const globalPeople = new Map();
+        let peopleCount = 0;
+        let relationCount = 0;
+        const validId = (id) => typeof id === "string" && id.length > 0 && id.length <= 128 && !["__proto__", "prototype", "constructor"].includes(id);
+        for (const pg of input) {
+          if (!pg || typeof pg !== "object" || !validId(pg.id) || typeof pg.name !== "string" || !pg.name.trim() || pg.name.length > 200 || !pg.data || typeof pg.data !== "object") {
+            throw new Error("invalid page");
+          }
+          if (pageIds.has(pg.id)) throw new Error("duplicate page id");
+          pageIds.add(pg.id);
+          const d = pg.data;
+          if (!d.people || typeof d.people !== "object" || Array.isArray(d.people) || !Array.isArray(d.relations)) throw new Error("invalid page data");
+          const people = Object.create(null);
+          for (const [pid, personInput] of Object.entries(d.people)) {
+            peopleCount++;
+            if (peopleCount > IMPORT_LIMIT_PEOPLE || !validId(pid) || !personInput || typeof personInput !== "object" || Array.isArray(personInput) || typeof personInput.name !== "string" || !personInput.name.trim() || personInput.name.length > 200) {
+              throw new Error("invalid person or people limit exceeded");
+            }
+            const rawBirthYear = personInput.birthYear;
+            const birthYear = rawBirthYear === "" || rawBirthYear == null ? "" :
+              (typeof rawBirthYear === "string" && /^\d{1,4}$/.test(rawBirthYear) ? Number(rawBirthYear) : rawBirthYear);
+            if (birthYear !== "" && (!Number.isInteger(birthYear) || birthYear < 0 || birthYear > 3000)) throw new Error("invalid birth year");
+            const person = {
+              id: pid,
+              name: personInput.name.trim(),
+              generation: typeof personInput.generation === "string" ? personInput.generation.slice(0, 100) : "",
+              gender: personInput.gender === "male" || personInput.gender === "female" ? personInput.gender : "unknown",
+              birthYear: Number.isInteger(birthYear) ? birthYear : "",
+              note: typeof personInput.note === "string" ? personInput.note.slice(0, 5000) : ""
+            };
+            if (isValidPhotoDataUrl(personInput.photo)) {
+              person.photo = personInput.photo;
+              person.usePhotoAsCard = !!personInput.usePhotoAsCard;
+            }
+            if (Array.isArray(personInput.trees)) person.trees = [...new Set(personInput.trees.filter((x) => typeof x === "string").map(x => x.slice(0, 200)))].slice(0, 50);
+            people[pid] = person;
+            const existing = globalPeople.get(pid);
+            assertSameIdentity(existing, person, pid);
+            if (!existing) globalPeople.set(pid, person);
+          }
+          if (!Object.keys(people).length) throw new Error("empty people");
+          const relations = [];
+          const relationKeys = new Set();
+          for (const r of d.relations) {
+            relationCount++;
+            if (relationCount > IMPORT_LIMIT_RELATIONS) throw new Error("relation limit exceeded");
+            if (!r || typeof r !== "object") continue;
+            let clean = null, key = "";
+            if (r.type === "spouse" && validId(r.a) && validId(r.b) && r.a !== r.b && people[r.a] && people[r.b]) {
+              clean = { type: "spouse", a: r.a, b: r.b };
+              key = `s:${[r.a, r.b].sort().join(":")}`;
+            } else if (r.type === "parent" && validId(r.parentId) && validId(r.childId) && r.parentId !== r.childId && people[r.parentId] && people[r.childId]) {
+              clean = { type: "parent", parentId: r.parentId, childId: r.childId };
+              key = `p:${r.parentId}:${r.childId}`;
+            }
+            if (clean && !relationKeys.has(key)) { relationKeys.add(key); relations.push(clean); }
+          }
+          const layout = d.layout && typeof d.layout === "object" ? d.layout : {};
+          const centerId = typeof d.centerId === "string" && people[d.centerId] ? d.centerId : Object.keys(people)[0];
+          out.push({
+            id: pg.id, name: pg.name.trim(),
+            axis: validId(pg.axis) ? pg.axis : null,
+            data: {
+              centerId,
+              layout: {
+                hGap: Number.isFinite(layout.hGap) ? Math.min(1000, Math.max(80, layout.hGap)) : 200,
+                vGap: Number.isFinite(layout.vGap) ? Math.min(1000, Math.max(60, layout.vGap)) : 150,
+                density: layout.density === "compact" ? "compact" : "comfortable",
+                displayMode: layout.displayMode === "flat" ? "flat" : "axis"
+              },
+              people, relations
+            }
+          });
+        }
+        return out;
+      }
+
+      function mergeImportedPages(currentPages, importedPages) {
+        const out = clone(currentPages);
+        const byId = new Map(out.map((p) => [p.id, p]));
+        const globalPeople = new Map();
+        for (const p of out) {
+          for (const [pid, person] of Object.entries(p.data.people)) {
+            if (!globalPeople.has(pid)) globalPeople.set(pid, person);
+          }
+        }
+        // 校验导入数据与现有谱页间的跨谱同人冲突
+        for (const pg of importedPages) {
+          for (const [pid, person] of Object.entries(pg.data.people)) {
+            const existing = globalPeople.get(pid);
+            assertSameIdentity(existing, person, pid);
+            if (!existing) globalPeople.set(pid, person);
+          }
+        }
+
+        const relKey = (r) => r.type === "spouse" ? `s:${[r.a, r.b].sort().join(":")}` : `p:${r.parentId}:${r.childId}`;
+        let addedPages = 0, mergedPages = 0, bridgedPages = 0, addedPeople = 0, addedRelations = 0;
+        let firstNewIndex = -1;
+
+        const findSharedPeople = (pgA, pgB) => {
+          const shared = [];
+          for (const pid of Object.keys(pgA.data.people)) {
+            if (pgB.data.people[pid]) shared.push(pid);
+          }
+          return shared;
+        };
+
+        const isSameClan = (pgA, pgB, sharedIds) => {
+          if (pgA.id === pgB.id) return true;
+          if (!sharedIds.length) return false;
+          const parentEdgesA = new Set(pgA.data.relations.filter(r => r.type === "parent").map(r => `${r.parentId}:${r.childId}`));
+          const parentEdgesB = new Set(pgB.data.relations.filter(r => r.type === "parent").map(r => `${r.parentId}:${r.childId}`));
+          for (const e of parentEdgesA) if (parentEdgesB.has(e)) return true;
+          return false;
+        };
+
+        for (const pg of importedPages) {
+          const existing = byId.get(pg.id);
+          if (existing) {
+            const d = existing.data;
+            for (const [pid, person] of Object.entries(pg.data.people)) {
+              if (!d.people[pid]) { d.people[pid] = clone(person); addedPeople++; }
+            }
+            const seen = new Set(d.relations.map(relKey));
+            for (const r of pg.data.relations) {
+              const k = relKey(r);
+              if (!seen.has(k)) { d.relations.push(clone(r)); seen.add(k); addedRelations++; }
+            }
+            mergedPages++;
+            continue;
+          }
+
+          let matchedSameClan = null;
+          let bridgeTarget = null;
+          let bridgeId = null;
+
+          for (const cur of out) {
+            const sharedIds = findSharedPeople(cur, pg);
+            if (!sharedIds.length) continue;
+            if (isSameClan(cur, pg, sharedIds)) {
+              matchedSameClan = cur;
+              break;
+            } else if (!bridgeTarget) {
+              bridgeTarget = cur;
+              bridgeId = pg.axis && sharedIds.includes(pg.axis) ? pg.axis : sharedIds[0];
+            }
+          }
+
+          if (matchedSameClan) {
+            const d = matchedSameClan.data;
+            for (const [pid, person] of Object.entries(pg.data.people)) {
+              if (!d.people[pid]) { d.people[pid] = clone(person); addedPeople++; }
+            }
+            const seen = new Set(d.relations.map(relKey));
+            for (const r of pg.data.relations) {
+              const k = relKey(r);
+              if (!seen.has(k)) { d.relations.push(clone(r)); seen.add(k); addedRelations++; }
+            }
+            mergedPages++;
+          } else {
+            const copy = clone(pg);
+            if (bridgeTarget && bridgeId) {
+              copy.axis = bridgeId;
+              copy.data.layout.displayMode = "axis";
+              const tagTrees = (pObj, treeName) => {
+                if (!pObj) return;
+                pObj.trees = Array.from(new Set([...(pObj.trees || []), treeName]));
+              };
+              tagTrees(bridgeTarget.data.people[bridgeId], bridgeTarget.name);
+              tagTrees(bridgeTarget.data.people[bridgeId], copy.name);
+              tagTrees(copy.data.people[bridgeId], bridgeTarget.name);
+              tagTrees(copy.data.people[bridgeId], copy.name);
+              bridgedPages++;
+            }
+            out.push(copy);
+            byId.set(copy.id, out[out.length - 1]);
+            if (firstNewIndex < 0) firstNewIndex = out.length - 1;
+            addedPages++;
+            addedPeople += Object.keys(copy.data.people).length;
+            addedRelations += copy.data.relations.length;
+          }
+        }
+        const totalPeople = out.reduce((n, p) => n + Object.keys(p.data.people).length, 0);
+        const totalRelations = out.reduce((n, p) => n + p.data.relations.length, 0);
+        if (out.length > IMPORT_LIMIT_PAGES) throw new Error("page limit exceeded: " + IMPORT_LIMIT_PAGES);
+        if (totalPeople > IMPORT_LIMIT_PEOPLE) throw new Error("people limit exceeded: " + IMPORT_LIMIT_PEOPLE);
+        if (totalRelations > IMPORT_LIMIT_RELATIONS) throw new Error("relation limit exceeded: " + IMPORT_LIMIT_RELATIONS);
+        return { pages: out, firstNewIndex, stats: { addedPages, mergedPages, bridgedPages, addedPeople, addedRelations } };
+      }
+
+      function savePages() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(pages));
+          storageWarningShown = false;
+          return true;
+        } catch (e) {
+          console.error("族谱保存失败", e);
+          if (!storageWarningShown) {
+            storageWarningShown = true;
+            toast(T().storageFail);
+          }
+          return false;
+        }
+      }
+      function commitChange() {
+        markDataChanged();
+        return savePages();
+      }
+      function curPage() { return pages[activeIndex] || pages[0]; }
+      function isFlat() { return curPage().data.layout.displayMode === "flat"; }
+      function toast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("show");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => els.toast.classList.remove("show"), 3200);
+      }
+
+      function updateHistoryButtons() {
+        $("undoBtn").disabled = historyStack.length === 0;
+        $("redoBtn").disabled = redoStack.length === 0;
+      }
+
+      function pushHistory() {
+        historyStack.push({ pages: clone(pages), activeIndex });
+        if (historyStack.length > HISTORY_LIMIT) historyStack.shift();
+        redoStack.length = 0;
+        updateHistoryButtons();
+      }
+
+      function restoreSnapshot(snapshot) {
+        cancelSpin();
+        pages = snapshot.pages;
+        activeIndex = Math.min(snapshot.activeIndex, pages.length - 1);
+        firstId = secondId = editorId = null;
+        commitChange();
+        render();
+        fitAll();
+        updateHistoryButtons();
+      }
+
+      let worldCache = { version: -1, activeIndex: -1, data: null };
+      function worldData() {
+        if (worldCache.version === dataVersion && worldCache.activeIndex === activeIndex && worldCache.data) {
+          return worldCache.data;
+        }
+        const people = Object.create(null), relations = [], seen = new Set();
+        for (const p of pages) {
+          for (const [id, person] of Object.entries(p.data.people)) {
+            if (!people[id]) people[id] = person;
+          }
+          for (const r of p.data.relations) {
+            const k = r.type === "parent" ? `p:${r.parentId}:${r.childId}` : `s:${[r.a, r.b].sort().join(":")}`;
+            if (!seen.has(k)) { seen.add(k); relations.push(r); }
+          }
+        }
+        const data = { centerId: curPage().data.centerId, layout: curPage().data.layout, people, relations };
+        worldCache = { version: dataVersion, activeIndex, data };
+        return data;
+      }
+
+      function activeData() {
+        return isFlat() && pages.length > 1 ? worldData() : curPage().data;
+      }
+
+      function cardSize() {
+        return curPage().data.layout.density === "compact" ? { w: 146, h: 76 } : { w: 166, h: 92 };
+      }
+
+      const layoutCache = new WeakMap();
+      function getLayout(data) {
+        const { w } = cardSize();
+        const key = `${dataVersion}|${data.layout.density}|${data.layout.hGap}|${data.layout.vGap}|${data.centerId}|${w}`;
+        const cached = layoutCache.get(data);
+        if (cached && cached.key === key) return cached;
+        const levels = computeLevels(data);
+        const pos = computePositions(data, levels);
+        const entry = { key, levels, pos };
+        layoutCache.set(data, entry);
+        return entry;
+      }
+
+      const adjacencyCache = new WeakMap();
+      function getAdjacency(data) {
+        const cached = adjacencyCache.get(data);
+        if (cached && cached.version === dataVersion) return cached.value;
+        const adj = new Map(Object.keys(data.people).map(id => [id, []]));
+        const add = (from, to, relation, direction) => {
+          if (adj.has(from) && adj.has(to)) adj.get(from).push({ id: to, relation, direction });
+        };
+        for (const r of data.relations) {
+          if (r.type === "spouse") {
+            add(r.a, r.b, r, "spouse"); add(r.b, r.a, r, "spouse");
+          } else if (r.type === "parent") {
+            add(r.parentId, r.childId, r, "down"); add(r.childId, r.parentId, r, "up");
+          }
+        }
+        adjacencyCache.set(data, { version: dataVersion, value: adj });
+        return adj;
+      }
+
+      function computeLevels(data) {
+        const levels = Object.create(null);
+        const ids = Object.keys(data.people);
+        const start = data.centerId && data.people[data.centerId] ? data.centerId : ids[0];
+        if (!start) return levels;
+        const adjacency = getAdjacency(data);
+        levels[start] = 0;
+        const q = [start];
+        for (let head = 0; head < q.length; head++) {
+          const current = q[head];
+          for (const edge of adjacency.get(current) || []) {
+            if (levels[edge.id] !== undefined) continue;
+            levels[edge.id] = edge.direction === "up" ? levels[current] - 1 : edge.direction === "down" ? levels[current] + 1 : levels[current];
+            q.push(edge.id);
+          }
+        }
+        for (const id of ids) if (levels[id] === undefined) levels[id] = 0;
+        return levels;
+      }
+
+      // 同层排序时尽量将配偶排在一起，减少连线穿过中间其他卡片的情况
+      function groupSpousesInRow(ids, spouseMap) {
+        const idSet = new Set(ids);
+        const placed = new Set();
+        const ordered = [];
+        const enqueueWithSpouses = (startId) => {
+          const q = [startId];
+          placed.add(startId);
+          for (let head = 0; head < q.length; head++) {
+            const cur = q[head];
+            ordered.push(cur);
+            for (const sp of spouseMap.get(cur) || []) {
+              if (idSet.has(sp) && !placed.has(sp)) {
+                placed.add(sp);
+                q.push(sp);
+              }
+            }
+          }
+        };
+        for (const id of ids) {
+          if (!placed.has(id)) enqueueWithSpouses(id);
+        }
+        return ordered;
+      }
+
+      function computePositions(data, levels) {
+        const { w } = cardSize();
+        const hGap = data.layout.hGap || 200;
+        const vGap = data.layout.vGap || 150;
+        const rows = Object.create(null);
+        const spouseMap = new Map();
+        for (const r of data.relations) {
+          if (r.type !== "spouse") continue;
+          if (!spouseMap.has(r.a)) spouseMap.set(r.a, []);
+          if (!spouseMap.has(r.b)) spouseMap.set(r.b, []);
+          spouseMap.get(r.a).push(r.b);
+          spouseMap.get(r.b).push(r.a);
+        }
+        for (const id of Object.keys(data.people)) (rows[levels[id]] ||= []).push(id);
+        const pos = Object.create(null);
+        for (const [lvl, ids] of Object.entries(rows)) {
+          const grouped = groupSpousesInRow(ids, spouseMap);
+          const totalW = grouped.length * hGap;
+          grouped.forEach((id, idx) => {
+            pos[id] = { x: idx * hGap - totalW / 2 + (hGap - w) / 2, y: Number(lvl) * vGap };
+          });
+        }
+        return pos;
+      }
+
+      function findPath(a, b) {
+        const data = worldData();
+        if (!a || !b || !data.people[a] || !data.people[b]) return null;
+        if (a === b) return [a];
+        const adjacency = getAdjacency(data);
+        const bfs = (allowSpouse) => {
+          const queue = [a];
+          const previous = new Map([[a, null]]);
+          for (let head = 0; head < queue.length; head++) {
+            const current = queue[head];
+            for (const edge of adjacency.get(current) || []) {
+              if (!allowSpouse && edge.direction === "spouse") continue;
+              if (previous.has(edge.id)) continue;
+              previous.set(edge.id, current);
+              if (edge.id === b) {
+                const path = [b];
+                let cursor = current;
+                while (cursor !== null) { path.push(cursor); cursor = previous.get(cursor); }
+                return path.reverse();
+              }
+              queue.push(edge.id);
+            }
+          }
+          return null;
+        };
+        // 路径归一化：若两步路径经过共同子女绕行（如 u -> 子女 -> v），且 u 与 v 本身是配偶，
+        // 则折叠为直连配偶边（u -> v），避免跨谱称谓退化为“儿子的母亲的父亲”等生硬链条。
+        const normalizePath = (rawPath) => {
+          if (!rawPath || rawPath.length < 3) return rawPath;
+          const p = rawPath.slice();
+          let changed = true;
+          while (changed) {
+            changed = false;
+            for (let i = 0; i < p.length - 2; i++) {
+              const u = p[i], mid = p[i + 1], v = p[i + 2];
+              if (u === v) {
+                p.splice(i + 1, 2);
+                changed = true;
+                break;
+              }
+              if (hasParentRelation(u, mid, data) && hasParentRelation(v, mid, data) && hasSpouseRelation(u, v, data)) {
+                p.splice(i + 1, 1);
+                changed = true;
+                break;
+              }
+            }
+          }
+          return p;
+        };
+
+        return normalizePath(bfs(false) || bfs(true));
+      }
+
+      /* ============ 中国传统亲属称谓推算引擎 ============ */
+      // 原子代码：f(父) m(母) p(父母/未知) s(子) d(女) c(子女/未知) h(夫) w(妻) x(配偶/未知)
+      function stepCode(fromId, toId, data) {
+        const g = data.people[toId]?.gender || "unknown";
+        for (const r of data.relations) {
+          if (r.type === "spouse" && ((r.a === fromId && r.b === toId) || (r.a === toId && r.b === fromId))) {
+            return g === "female" ? "w" : g === "male" ? "h" : "x";
+          }
+          if (r.type === "parent") {
+            if (r.childId === fromId && r.parentId === toId) return g === "female" ? "m" : g === "male" ? "f" : "p";
+            if (r.parentId === fromId && r.childId === toId) return g === "female" ? "d" : g === "male" ? "s" : "c";
+          }
+        }
+        return "";
+      }
+
+      function ageOrder(referenceId, targetId, data) {
+        const a = data?.people?.[referenceId]?.birthYear;
+        const b = data?.people?.[targetId]?.birthYear;
+        if (Number.isInteger(a) && Number.isInteger(b) && a !== b) return b < a ? "older" : "younger";
+        return "unknown";
+      }
+
+      function relationChain(codeStr) {
+        if (lang === "en") {
+          const enWords = { f: "father", m: "mother", p: "parent", s: "son", d: "daughter", c: "child", h: "husband", w: "wife", x: "spouse" };
+          return [...codeStr].map(c => enWords[c] || "relative").join("'s ");
+        }
+        const words = lang === "zh-TW"
+          ? { f: "父親", m: "母親", p: "父母", s: "兒子", d: "女兒", c: "子女", h: "丈夫", w: "妻子", x: "配偶" }
+          : { f: "父亲", m: "母亲", p: "父母", s: "儿子", d: "女儿", c: "子女", h: "丈夫", w: "妻子", x: "配偶" };
+        return [...codeStr].map(c => words[c] || (lang === "zh-TW" ? "親屬" : "亲属")).join("的");
+      }
+
+      function hasSpouseRelation(aId, bId, data) {
+        return !!data?.relations?.some(r => r.type === "spouse" &&
+          ((r.a === aId && r.b === bId) || (r.a === bId && r.b === aId)));
+      }
+      function hasParentRelation(parentId, childId, data) {
+        return !!data?.relations?.some(r => r.type === "parent" && r.parentId === parentId && r.childId === childId);
+      }
+      function getCoParentTitle(sourceId, targetId, childId, data) {
+        if (!sourceId || !targetId || !childId || !hasParentRelation(sourceId, childId, data) || !hasParentRelation(targetId, childId, data)) return null;
+        const targetGender = data.people[targetId]?.gender || "unknown";
+        if (hasSpouseRelation(sourceId, targetId, data)) {
+          if (lang === "en") {
+            return targetGender === "female" ? "Wife" : targetGender === "male" ? "Husband" : "Spouse";
+          }
+          const sourceGender = data.people[sourceId]?.gender || "unknown";
+          if (sourceGender === "male" && targetGender === "female") return "妻子";
+          if (sourceGender === "female" && targetGender === "male") return "丈夫";
+          return "配偶";
+        }
+        const childName = data.people[childId]?.name || (lang === "en" ? "child" : "子女");
+        if (lang === "en") return `${childName}'s other parent`;
+        return lang === "zh-TW" ? `${childName}的另一位家長` : `${childName}的另一位家长`;
+      }
+
+      function toTraditionalTitle(codeStr, targetGender, targetIsSelf, context = {}) {
+        if (targetIsSelf) return T().self;
+        if (lang === "en") return relationChain(codeStr) || "Relative";
+
+        const trad = lang === "zh-TW";
+        const pick = (s, t) => (trad ? t : s);
+        const data = context.data;
+        const path = context.path || [];
+        const sourceId = context.sourceId;
+        const targetId = context.targetId;
+        const order = (refId) => data && refId && targetId ? ageOrder(refId, targetId, data) : "unknown";
+        const comparePeople = (referenceId, personId) => data && referenceId && personId ? ageOrder(referenceId, personId, data) : "unknown";
+        const siblingWord = (gender, relation) => {
+          if (gender === "male") return relation === "older" ? pick("哥哥", "哥哥") : relation === "younger" ? pick("弟弟", "弟弟") : pick("兄弟", "兄弟");
+          if (gender === "female") return relation === "older" ? pick("姐姐", "姊姊") : relation === "younger" ? pick("妹妹", "妹妹") : pick("姐妹", "姊妹");
+          return pick("兄弟姐妹", "兄弟姊妹");
+        };
+        const g = targetGender || "unknown";
+
+        // 子女的另一位家长
+        if (/^[sdc][fmp]$/.test(codeStr) && path.length === 3 && data) {
+          const coParent = getCoParentTitle(sourceId, targetId, path[1], data);
+          if (coParent) return coParent;
+        }
+
+        // 父母的配偶
+        if (/^[fmp][hwx]$/.test(codeStr) && path.length === 3 && data) {
+          if (hasParentRelation(targetId, sourceId, data)) {
+            if (g === "female") return pick("母亲", "母親");
+            if (g === "male") return pick("父亲", "父親");
+            return pick("父母", "父母");
+          }
+          if (codeStr === "fw") return pick("继母", "繼母");
+          if (codeStr === "mh") return pick("继父", "繼父");
+          return pick("继父母", "繼父母");
+        }
+
+        // 直系尊亲（保留常用别称，避免与字典重复产生死代码）
+        if (/^[fmp]+$/.test(codeStr)) {
+          const n = codeStr.length;
+          const last = codeStr[n - 1];
+          const prefix = codeStr.slice(0, -1);
+          const hasUnknownLine = prefix.includes("p");
+          const paternal = n === 1 ? last === "f" : (!hasUnknownLine && !prefix.includes("m"));
+          const maternal = n >= 2 && !hasUnknownLine && prefix.includes("m");
+          const sexLabel = last === "f" ? pick("父", "父") : last === "m" ? pick("母", "母") : pick("辈", "輩");
+          if (n === 1) return last === "f" ? pick("父亲", "父親") : last === "m" ? pick("母亲", "母親") : pick("父母", "父母");
+          if (n === 2) {
+            if (paternal) return last === "f" ? pick("祖父（爷爷）", "祖父（爺爺）") : last === "m" ? pick("祖母（奶奶）", "祖母（奶奶）") : pick("祖父母", "祖父母");
+            if (maternal) return last === "f" ? pick("外祖父（外公）", "外祖父（外公）") : last === "m" ? pick("外祖母（外婆）", "外祖母（外婆）") : pick("外祖父母", "外祖父母");
+            return pick("祖辈", "祖輩");
+          }
+          if (n === 3 && paternal) {
+            if (last === "f") return pick("曾祖父（太爷爷）", "曾祖父（太爺爺）");
+            if (last === "m") return pick("曾祖母（太奶奶）", "曾祖母（太奶奶）");
+          }
+          const generations = { 3: "曾", 4: "高", 5: "天", 6: "烈", 7: "太", 8: "远" };
+          const generation = generations[n] || `${n - 2}世`;
+          const side = maternal ? "外" : "";
+          return `${side}${generation}祖${sexLabel}`;
+        }
+
+        // 直系卑亲
+        if (/^[sdc]+$/.test(codeStr)) {
+          const n = codeStr.length;
+          const prefix = codeStr.slice(0, -1);
+          const femaleLine = prefix.includes("d");
+          const unknownLine = prefix.includes("c");
+          const male = g === "male", female = g === "female";
+          if (n === 1) return male ? pick("儿子", "兒子") : female ? pick("女儿", "女兒") : pick("子女", "子女");
+          const side = unknownLine ? "" : (femaleLine ? "外" : "");
+          const suffix = male ? pick("孙", "孫") : female ? pick("孙女", "孫女") : pick("孙辈", "孫輩");
+          if (n === 2) return male ? (side ? pick("外孙", "外孫") : pick("孙子", "孫子")) : female ? `${side}${pick("孙女", "孫女")}` : `${side}${pick("孙辈", "孫輩")}`;
+          if (n === 3) return `${side}曾${suffix}`;
+          if (n === 4) return `${side}玄${suffix}`;
+          return `${n - 2}代${side}${suffix}`;
+        }
+
+        // 同胞
+        let m = codeStr.match(/^([fmp])([sdc])$/);
+        if (m) return siblingWord(g, order(sourceId));
+
+        // 父母的兄弟姐妹
+        m = codeStr.match(/^([fmp])([fmp])([sdc])$/);
+        if (m) {
+          const branch = m[1], childCode = m[3], siblingOrder = order(path[1]);
+          if (branch === "f") {
+            if (childCode === "d") return pick("姑妈", "姑媽");
+            if (childCode === "s") return siblingOrder === "older" ? pick("伯父", "伯父") : siblingOrder === "younger" ? pick("叔父", "叔父") : pick("伯父／叔父", "伯父／叔父");
+          } else if (branch === "m") {
+            if (childCode === "d") return pick("姨妈", "姨媽");
+            if (childCode === "s") return pick("舅舅", "舅舅");
+          }
+          return relationChain(codeStr);
+        }
+
+        // 堂/表兄弟姐妹
+        m = codeStr.match(/^([fmp])([fmp])([sdc])([sdc])$/);
+        if (m) {
+          const branch = m[1], parentSiblingGender = m[3];
+          if (branch === "p" || parentSiblingGender === "c") return relationChain(codeStr);
+          const age = order(sourceId);
+          const base = branch === "f" ? (parentSiblingGender === "s" ? "堂" : "姑表") : (parentSiblingGender === "s" ? "舅表" : "姨表");
+          const kind = g === "male" ? "兄弟" : g === "female" ? pick("姐妹", "姊妹") : pick("亲", "親");
+          if (g !== "unknown" && age !== "unknown") {
+            return `${base}${age === "older" ? (g === "male" ? "兄" : pick("姐", "姊")) : (g === "male" ? "弟" : "妹")}`;
+          }
+          return `${base}${kind}`;
+        }
+
+        // 配偶的兄弟姐妹
+        m = codeStr.match(/^([hwx])([fmp])([sdc])$/);
+        if (m) {
+          const spouseCode = m[1], siblingSex = m[3];
+          const siblingOrder = comparePeople(path[1], path[3]);
+          if (spouseCode === "h") {
+            if (siblingSex === "s") return siblingOrder === "older" ? pick("大伯", "大伯") : siblingOrder === "younger" ? pick("小叔", "小叔") : pick("伯叔（大伯／小叔）", "伯叔（大伯／小叔）");
+            if (siblingSex === "d") return siblingOrder === "older" ? pick("大姑", "大姑") : siblingOrder === "younger" ? pick("小姑", "小姑") : pick("姑子（大姑／小姑）", "姑子（大姑／小姑）");
+          } else if (spouseCode === "w") {
+            if (siblingSex === "s") return siblingOrder === "older" ? pick("内兄", "內兄") : siblingOrder === "younger" ? pick("内弟", "內弟") : pick("内兄／内弟（舅子）", "內兄／內弟（舅子）");
+            if (siblingSex === "d") return siblingOrder === "older" ? pick("大姨子", "大姨子") : siblingOrder === "younger" ? pick("小姨子", "小姨子") : pick("大姨子／小姨子", "大姨子／小姨子");
+          }
+          return relationChain(codeStr);
+        }
+
+        // 配偶的侄甥（内侄/内侄女、姨外甥/姨外甥女、夫之侄/夫之甥）
+        m = codeStr.match(/^([hw])([fmp])([sdc])([sdc])$/);
+        if (m) {
+          const sp = m[1], sibSex = m[3], childSex = m[4];
+          if (sp === "w") {
+            if (sibSex === "s") return childSex === "s" ? pick("内侄", "內侄") : childSex === "d" ? pick("内侄女", "內侄女") : pick("内侄子女", "內侄子女");
+            if (sibSex === "d") return childSex === "s" ? pick("姨外甥", "姨外甥") : childSex === "d" ? pick("姨外甥女", "姨外甥女") : pick("姨外甥子女", "姨外甥子女");
+          } else if (sp === "h") {
+            if (sibSex === "s") return childSex === "s" ? pick("侄子", "侄子") : childSex === "d" ? pick("侄女", "侄女") : pick("侄子女", "侄子女");
+            if (sibSex === "d") return childSex === "s" ? pick("外甥", "外甥") : childSex === "d" ? pick("外甥女", "外甥女") : pick("外甥子女", "外甥子女");
+          }
+          return relationChain(codeStr);
+        }
+
+        // 叔伯/姑舅姨的配偶
+        m = codeStr.match(/^([fmp])([fmp])([sdc])([hwx])$/);
+        if (m) {
+          const side = m[1], siblingGender = m[3], spouseCode = m[4];
+          if (side === "f" && siblingGender === "s") {
+            const uncleOrder = comparePeople(path[1], path[3]);
+            return spouseCode === "w" ? (uncleOrder === "older" ? pick("伯母", "伯母") : uncleOrder === "younger" ? pick("婶母", "嬸母") : pick("伯母／婶母", "伯母／嬸母")) : pick("伯父／叔父之配偶", "伯父／叔父之配偶");
+          }
+          if (side === "f" && siblingGender === "d") return spouseCode === "h" ? pick("姑父", "姑父") : pick("姑母之配偶", "姑母之配偶");
+          if (side === "m" && siblingGender === "s") return spouseCode === "w" ? pick("舅母", "舅母") : pick("舅父之配偶", "舅父之配偶");
+          if (side === "m" && siblingGender === "d") return spouseCode === "h" ? pick("姨父", "姨父") : pick("姨母之配偶", "姨母之配偶");
+          return relationChain(codeStr);
+        }
+
+        // 兄弟姐妹的配偶
+        m = codeStr.match(/^([fmp])([sdc])([hwx])$/);
+        if (m) {
+          const sibOrder = comparePeople(sourceId, path[2]);
+          if (m[2] === "s" && m[3] === "w") return sibOrder === "older" ? pick("嫂子", "嫂子") : sibOrder === "younger" ? pick("弟媳", "弟媳") : pick("嫂子／弟媳", "嫂子／弟媳");
+          if (m[2] === "d" && m[3] === "h") return sibOrder === "older" ? pick("姐夫", "姐夫") : sibOrder === "younger" ? pick("妹夫", "妹夫") : pick("姐夫／妹夫", "姐夫／妹夫");
+          return relationChain(codeStr);
+        }
+
+        // 祖父母/外祖父母的兄弟姐妹（伯祖父/叔祖父/姑奶奶/舅公/姨婆）
+        m = codeStr.match(/^([fmp])([fmp])([fmp])([sdc])$/);
+        if (m) {
+          const side = m[1], gp = m[2], targetCode = m[4];
+          const gpOrder = comparePeople(path[2], path[4]);
+          if (side === "f" && gp === "f") {
+            if (targetCode === "s") return gpOrder === "older" ? pick("伯祖父（伯公）", "伯祖父（伯公）") : gpOrder === "younger" ? pick("叔祖父（叔公）", "叔祖父（叔公）") : pick("伯祖父／叔祖父", "伯祖父／叔祖父");
+            if (targetCode === "d") return pick("姑祖母（姑奶奶）", "姑祖母（姑奶奶）");
+          } else if (side === "f" && gp === "m") {
+            if (targetCode === "s") return pick("舅祖父（舅公）", "舅祖父（舅公）");
+            if (targetCode === "d") return pick("姨祖母（姨奶奶）", "姨祖母（姨奶奶）");
+          } else if (side === "m") {
+            if (targetCode === "s") return pick("外伯／叔祖父（舅公）", "外伯／叔祖父（舅公）");
+            if (targetCode === "d") return pick("外姑／姨祖母（姨婆）", "外姑／姨祖母（姨婆）");
+          }
+          return relationChain(codeStr);
+        }
+
+        // 配偶之祖父母 / 外祖父母（祖公公/祖婆婆、祖岳父/祖岳母）
+        m = codeStr.match(/^([hw])([fmp])([fmp])$/);
+        if (m) {
+          const sp = m[1], side = m[2], leaf = m[3];
+          if (sp === "h") {
+            if (side === "f") return leaf === "f" ? pick("祖公公（太公公）", "祖公公（太公公）") : leaf === "m" ? pick("祖婆婆（太婆婆）", "祖婆婆（太婆婆）") : pick("祖公婆", "祖公婆");
+            if (side === "m") return leaf === "f" ? pick("外祖公公", "外祖公公") : leaf === "m" ? pick("外祖婆婆", "外祖婆婆") : pick("外祖公婆", "外祖公婆");
+          } else if (sp === "w") {
+            if (side === "f") return leaf === "f" ? pick("祖岳父（太岳父）", "祖岳父（太岳父）") : leaf === "m" ? pick("祖岳母（太岳母）", "祖岳母（太岳母）") : pick("祖岳父母", "祖岳父母");
+            if (side === "m") return leaf === "f" ? pick("外祖岳父", "外祖岳父") : leaf === "m" ? pick("外祖岳母", "外祖岳母") : pick("外祖岳父母", "外祖岳父母");
+          }
+          return relationChain(codeStr);
+        }
+
+        // 配偶之伯叔姑舅姨
+        m = codeStr.match(/^([hw])([fmp])([fmp])([sdc])$/);
+        if (m) {
+          const sp = m[1], side = m[2], targetCode = m[4];
+          const ord = comparePeople(path[2], path[4]);
+          if (sp === "h") {
+            if (side === "f") {
+              if (targetCode === "s") return ord === "older" ? pick("伯公", "伯公") : ord === "younger" ? pick("叔公", "叔公") : pick("伯公／叔公", "伯公／叔公");
+              if (targetCode === "d") return pick("姑婆", "姑婆");
+            } else if (side === "m") {
+              if (targetCode === "s") return pick("舅公", "舅公");
+              if (targetCode === "d") return pick("姨婆", "姨婆");
+            }
+          } else if (sp === "w") {
+            if (side === "f") {
+              if (targetCode === "s") return ord === "older" ? pick("伯岳父", "伯岳父") : ord === "younger" ? pick("叔岳父", "叔岳父") : pick("伯岳／叔岳", "伯岳／叔岳");
+              if (targetCode === "d") return pick("姑岳母", "姑岳母");
+            } else if (side === "m") {
+              if (targetCode === "s") return pick("舅岳父", "舅岳父");
+              if (targetCode === "d") return pick("姨岳母", "姨岳母");
+            }
+          }
+          return relationChain(codeStr);
+        }
+
+        // 仅保留前面正则未覆盖的精确词条（无死代码）
+        const exact = {
+          "h": pick("丈夫", "丈夫"),
+          "w": pick("妻子", "妻子"),
+          "x": pick("配偶", "配偶"),
+          "hf": pick("公公", "公公"),
+          "hm": pick("婆婆", "婆婆"),
+          "wf": pick("岳父（泰山）", "岳父（泰山）"),
+          "wm": pick("岳母（丈母娘）", "岳母（丈母娘）"),
+          "sw": pick("儿媳", "兒媳"),
+          "dh": pick("女婿", "女婿"),
+          // 亲家公 / 亲家母
+          "swf": pick("亲家公", "親家公"),
+          "swm": pick("亲家母", "親家母"),
+          "dhf": pick("亲家公", "親家公"),
+          "dhm": pick("亲家母", "親家母"),
+          // 孙辈及曾孙辈配偶
+          "ssw": pick("孙媳", "孫媳"),
+          "dsw": pick("外孙媳", "外孫媳"),
+          "sdh": pick("孙女婿", "孫女婿"),
+          "ddh": pick("外孙女婿", "外孫女婿"),
+          "sssw": pick("曾孙媳", "曾孫媳"),
+          "ssdh": pick("曾孙女婿", "曾孫女婿"),
+          // 侄甥及配偶
+          "fss": pick("侄子", "侄子"), "mss": pick("侄子", "侄子"),
+          "fsd": pick("侄女", "侄女"), "msd": pick("侄女", "侄女"),
+          "fds": pick("外甥", "外甥"), "mds": pick("外甥", "外甥"),
+          "fdd": pick("外甥女", "外甥女"), "mdd": pick("外甥女", "外甥女"),
+          "fssw": pick("侄媳", "侄媳"), "mssw": pick("侄媳", "侄媳"),
+          "fsdh": pick("侄女婿", "侄女婿"), "msdh": pick("侄女婿", "侄女婿"),
+          "fdsw": pick("外甥媳", "外甥媳"), "mdsw": pick("外甥媳", "外甥媳"),
+          "fddh": pick("外甥女婿", "外甥女婿"), "mddh": pick("外甥女婿", "外甥女婿"),
+          // 侄孙 / 外甥孙
+          "fsss": pick("侄孙", "侄孫"), "msss": pick("侄孙", "侄孫"),
+          "fssd": pick("侄孙女", "侄孫女"), "mssd": pick("侄孙女", "侄孫女"),
+          "fdss": pick("外甥孙", "外甥孫"), "mdss": pick("外甥孙", "外甥孫"),
+          "fdsd": pick("外甥孙女", "外甥孫女"), "mdsd": pick("外甥孙女", "外甥孫女"),
+          // 远房亲家/姻亲常见简称
+          "dhff": pick("亲家之父（太亲家公）", "親家之父（太親家公）"),
+          "dhfm": pick("亲家之母（太亲家母）", "親家之母（太親家母）"),
+          "swff": pick("亲家之父（太亲家公）", "親家之父（太親家公）"),
+          "swfm": pick("亲家之母（太亲家母）", "親家之母（太親家母）"),
+          "sswf": pick("孙媳之父", "孫媳之父"),
+          "sswm": pick("孙媳之母", "孫媳之母"),
+          "sdhf": pick("孙女婿之父", "孫女婿之父"),
+          "sdhm": pick("孙女婿之母", "孫女婿之母")
+        };
+        if (exact[codeStr]) return exact[codeStr];
+
+        // 儿媳/女婿之兄弟姐妹（按配偶的出生年区分兄/弟/姐/妹）
+        m = codeStr.match(/^(sw|dh)([fmp])([sdc])$/);
+        if (m) {
+          const head = m[1] === "sw" ? pick("儿媳", "兒媳") : pick("女婿", "女婿");
+          const sibSex = m[3];
+          const ord = comparePeople(path[2], path[4]);
+          if (sibSex === "s") return `${head}之${ord === "older" ? "兄" : ord === "younger" ? "弟" : "兄弟"}`;
+          if (sibSex === "d") return `${head}之${ord === "older" ? pick("姐", "姊") : ord === "younger" ? "妹" : pick("姐妹", "姊妹")}`;
+          return `${head}之手足`;
+        }
+
+        // 姻伯/姻母（姐夫或妹夫之父母，按真实长幼区分姐夫/妹夫）
+        m = codeStr.match(/^([fmp])d(h)([fm])$/);
+        if (m) {
+          const sibOrd = comparePeople(sourceId, path[2]);
+          const spouseWord = sibOrd === "older" ? "姐夫" : sibOrd === "younger" ? "妹夫" : "姐夫／妹夫";
+          const parentWord = m[3] === "f" ? pick("姻伯／姻叔", "姻伯／姻叔") : pick("姻母", "姻母");
+          return `${parentWord}（${spouseWord}之${m[3] === "f" ? "父" : "母"}）`;
+        }
+
+        // 通用分段递归组合：将跨多谱的长关系链拆成带真实上下文（长幼/性别）的传统亲属单元
+        if (!context.noCompose && codeStr.length >= 4 && data && path.length === codeStr.length + 1) {
+          const maxK = Math.min(4, codeStr.length - 1);
+          const pickSplit = (allowShortRight) => {
+            for (let k = maxK; k >= 2; k--) {
+              const leftCode = codeStr.slice(0, k);
+              const rightCode = codeStr.slice(k);
+              if (!allowShortRight && rightCode.length < 2) continue;
+              const leftPath = path.slice(0, k + 1);
+              const rightPath = path.slice(k);
+              const leftTitle = toTraditionalTitle(leftCode, data.people[path[k]]?.gender || "unknown", false, {
+                data, path: leftPath, sourceId: path[0], targetId: path[k], noCompose: true
+              });
+              if (!leftTitle || leftTitle.includes("的") || leftTitle.includes("之")) continue;
+              const rightTitle = toTraditionalTitle(rightCode, g, false, {
+                data, path: rightPath, sourceId: path[k], targetId: path[path.length - 1], noCompose: false
+              });
+              if (!rightTitle || rightTitle.includes("的") || rightTitle === T().self) continue;
+              // 去掉左/右段中多余的括号别称，保持组合称谓简洁
+              const cleanLeft = leftTitle.replace(/（[^）]*）/g, "");
+              const cleanRight = rightTitle.replace(/（[^）]*）/g, "");
+              return `${cleanLeft}之${cleanRight}`;
+            }
+            return null;
+          };
+          const composed = pickSplit(false) || pickSplit(true);
+          if (composed) return composed;
+        }
+
+        return relationChain(codeStr) || pick("亲属关系待核实", "親屬關係待核實");
+      }
+
+      function quickTitle(a, b) {
+        if (a === b) return T().self;
+        const data = worldData();
+        const path = findPath(a, b);
+        if (!path) return T().noPath;
+        let codeStr = "";
+        for (let i = 0; i < path.length - 1; i++) {
+          codeStr += stepCode(path[i], path[i + 1], data);
+        }
+        return toTraditionalTitle(codeStr, data.people[b]?.gender || "unknown", false, { data, path, sourceId: a, targetId: b });
+      }
+
+      function buildTitleMap(data) {
+        const map = Object.create(null);
+        const start = (firstId && data.people[firstId])
+          ? firstId
+          : (data.centerId && data.people[data.centerId] ? data.centerId : null);
+        if (!start) return map;
+        for (const id of Object.keys(data.people)) {
+          if (id === start) continue;
+          map[id] = quickTitle(start, id);
+        }
+        return map;
+      }
+
+      function applyI18n() {
+        const t = T();
+        $("langSelect").value = lang;
+        $("menuTitle").textContent = t.menuTitle;
+        $("closeMenuBtn").textContent = t.close;
+        $("editorTitle").textContent = t.editorTitle;
+        $("closeEditorBtn").textContent = t.close;
+        $("searchInput").placeholder = t.searchPlaceholder;
+        $("densityBtn").textContent = curPage().data.layout.density === "compact" ? t.densityCompact : t.densityCozy;
+        $("clearSelBtn").textContent = t.clearSel;
+        $("displayModeBtn").textContent = isFlat() ? t.modeAxis : t.modeFlat;
+        $("undoBtn").textContent = t.undo;
+        $("redoBtn").textContent = t.redo;
+        $("resetDemoBtn").textContent = t.resetDemo;
+        $("exportBtn").textContent = t.exportBtn;
+        $("importBtn").textContent = t.importBtn;
+        $("exportPngBtn").textContent = t.exportPngBtn;
+        $("exportDocBtn").textContent = t.exportDocBtn;
+        $("exportMdBtn").textContent = t.exportMdBtn;
+        $("exportPdfBtn").textContent = t.exportPdfBtn;
+        $("savePersonBtn").textContent = t.save;
+        $("setCenterBtn").textContent = t.setCenter;
+        $("deletePersonBtn").textContent = t.del;
+        $("addRelativeBtn").textContent = t.addRel;
+        $("secLangH").textContent = t.secLang;
+        $("secSearchH").textContent = t.secSearch;
+        $("secKinshipH").textContent = t.secKinship;
+        $("secDataH").textContent = t.secData;
+        $("addRelH").textContent = t.addRelTitle;
+        $("photoLabel").textContent = t.photoLabel;
+        $("uploadPhotoBtn").textContent = t.uploadPhoto;
+        $("removePhotoBtn").textContent = t.removePhoto;
+        $("usePhotoCardText").textContent = t.usePhotoCard;
+        if (!editorDraftPhoto) $("editPhotoPreview").textContent = t.noPhoto;
+        $("openMenuBtn").title = $("openMenuBtn").ariaLabel = t.menuAria;
+        $("fitCenterBtn").title = $("fitCenterBtn").ariaLabel = t.fitCenterAria;
+        $("fitAllBtn").title = $("fitAllBtn").ariaLabel = t.fitAllAria;
+        $("toggleModeBtn").title = $("toggleModeBtn").ariaLabel = t.toggleModeAria;
+        const lab = (forId, txt) => { const l = document.querySelector(`label[for="${forId}"]`); if (l) l.textContent = txt; };
+        lab("editName", t.nameLabel); lab("editGen", t.genLabel); lab("editGender", t.genderLabel);
+        lab("editBirthYear", t.birthYearLabel); lab("editNote", t.noteLabel);
+        lab("newRelType", t.relTypeLabel); lab("newRelName", t.relNameLabel);
+        const gOpts = $("editGender").options;
+        gOpts[0].textContent = t.male; gOpts[1].textContent = t.female; gOpts[2].textContent = t.unknownGender;
+        const rOpts = $("newRelType").options;
+        rOpts[0].textContent = t.father; rOpts[1].textContent = t.mother; rOpts[2].textContent = t.spouse; rOpts[3].textContent = t.son; rOpts[4].textContent = t.daughter;
+      }
+
+      function drawLayer(edgesSvg, nodesDiv, data, pos, hiNodes, hiEdges) {
+        const { w, h } = cardSize();
+        const hGap = data.layout.hGap || 200;
+        const svgNS = "http://www.w3.org/2000/svg";
+        edgesSvg.innerHTML = "";
+        for (const r of data.relations) {
+          const a = r.type === "parent" ? r.parentId : r.a;
+          const b = r.type === "parent" ? r.childId : r.b;
+          if (!pos[a] || !pos[b]) continue;
+          const k = r.type === "parent" ? `p:${a}:${b}` : `s:${[a, b].sort().join(":")}`;
+          const isHi = hiEdges.has(k);
+          const pA = pos[a], pB = pos[b];
+          const path = document.createElementNS(svgNS, "path");
+          let d;
+          if (r.type === "spouse") {
+            const [l, ri] = pA.x <= pB.x ? [pA, pB] : [pB, pA];
+            if (Math.abs(l.y - ri.y) < 1 && ri.x - l.x > hGap * 1.2) {
+              // 跨卡片的配偶连线从卡片下方微弧绕过，避免直接穿透中间卡片
+              const arcY = l.y + h + 18;
+              d = `M ${l.x + w / 2} ${l.y + h} V ${arcY} H ${ri.x + w / 2} V ${ri.y + h}`;
+            } else {
+              d = `M ${l.x + w} ${l.y + h / 2} H ${ri.x}`;
+            }
+          } else {
+            const midY = (pA.y + h + pB.y) / 2;
+            d = `M ${pA.x + w / 2} ${pA.y + h} V ${midY} H ${pB.x + w / 2} V ${pB.y}`;
+          }
+          path.setAttribute("d", d);
+          path.setAttribute("class", `edge-path ${r.type === "spouse" ? "spouse" : ""} ${isHi ? "highlighted" : hiEdges.size ? "dimmed" : ""}`);
+          edgesSvg.appendChild(path);
+        }
+
+        nodesDiv.innerHTML = "";
+        const q = searchQuery.trim().toLowerCase();
+        const titles = buildTitleMap(data);
+        const t = T();
+        for (const [id, p] of Object.entries(data.people)) {
+          if (!pos[id]) continue;
+          const card = document.createElement("div");
+          card.dataset.id = id;
+          card.setAttribute("role", "button");
+          card.setAttribute("tabindex", "0");
+          card.setAttribute("aria-label", p.name);
+          card.style.left = `${pos[id].x}px`;
+          card.style.top = `${pos[id].y}px`;
+          const match = !q || p.name.toLowerCase().includes(q) || (p.generation || "").toLowerCase().includes(q);
+          let cls = "node-card";
+          if (data.layout.density === "compact") cls += " compact";
+          if (id === data.centerId) cls += " center-person";
+          if (id === firstId) cls += " role-first";
+          if (id === secondId) cls += " role-second";
+          if (hiNodes.has(id)) cls += " highlighted";
+          if ((hiNodes.size && !hiNodes.has(id)) || (q && !match)) cls += " dimmed";
+          const hasPhoto = isValidPhotoDataUrl(p.photo);
+          const asPhotoCard = hasPhoto && !!p.usePhotoAsCard;
+          if (asPhotoCard) {
+            cls += " has-photo-card";
+            card.style.backgroundImage = `url("${p.photo}")`;
+          } else if (hasPhoto) {
+            cls += " has-avatar";
+          }
+          card.className = cls;
+
+          const badges = document.createElement("div");
+          badges.className = "node-badges";
+          const addBadge = (txt, bcls) => {
+            const s = document.createElement("span");
+            s.className = `mini-badge ${bcls}`;
+            s.textContent = txt;
+            badges.appendChild(s);
+          };
+          if (id === firstId) addBadge("#1", "badge-first");
+          if (id === secondId) addBadge("#2", "badge-second");
+          if (id === data.centerId) addBadge(t.centerBadge, "badge-center");
+          if (p.trees && p.trees.length > 1) addBadge(t.axisBadge, "badge-bridge");
+
+          const name = document.createElement("div");
+          name.className = `node-name ${p.gender === "male" ? "gender-male" : p.gender === "female" ? "gender-female" : ""}`;
+          name.textContent = p.name;
+
+          const meta = document.createElement("div");
+          meta.className = "node-meta";
+          if (p.generation) {
+            const g = document.createElement("span");
+            g.className = "node-generation";
+            g.textContent = p.generation;
+            meta.appendChild(g);
+          }
+          const titleBaseId = (firstId && data.people[firstId]) ? firstId : data.centerId;
+          if (id !== titleBaseId && titles[id]) {
+            const k = document.createElement("span");
+            k.className = "node-kinship";
+            k.textContent = titles[id];
+            meta.appendChild(k);
+          }
+
+          card.append(badges, name, meta);
+          if (hasPhoto && !asPhotoCard) {
+            const avatar = document.createElement("img");
+            avatar.className = "node-avatar";
+            avatar.src = p.photo;
+            avatar.alt = p.name;
+            card.appendChild(avatar);
+          }
+          nodesDiv.appendChild(card);
+        }
+      }
+
+      function renderPlaneBar() {
+        const show = !isFlat() && pages.length > 1;
+        els.planeBar.hidden = !show;
+        els.planeBar.innerHTML = "";
+        if (!show) return;
+        const mk = (txt, cls, fn) => {
+          const b = document.createElement("button");
+          b.textContent = txt;
+          if (cls) b.className = cls;
+          b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
+          els.planeBar.appendChild(b);
+        };
+        mk("‹", "", () => spinTo((activeIndex - 1 + pages.length) % pages.length));
+        pages.forEach((p, idx) => mk(p.name, idx === activeIndex ? "active" : "", () => spinTo(idx)));
+        mk("›", "", () => spinTo((activeIndex + 1) % pages.length));
+      }
+
+      function renderMiniKin() {
+        const wd = worldData();
+        const a = firstId && wd.people[firstId];
+        const b = secondId && wd.people[secondId];
+        els.miniKin.hidden = !(a && b);
+        if (a && b) {
+          const path = findPath(a.id, b.id);
+          const pathNames = path ? path.map((id) => wd.people[id]?.name).join(" → ") : "";
+          const t = T();
+          const titleAB = quickTitle(a.id, b.id);
+          const titleBA = quickTitle(b.id, a.id);
+          const line1 = document.createElement("div");
+          line1.append(`${t.call(a.name, b.name)}: `);
+          const s1 = document.createElement("strong"); s1.textContent = titleAB; line1.append(s1);
+          line1.append(` · ${t.call(b.name, a.name)}: `);
+          const s2 = document.createElement("strong"); s2.textContent = titleBA; line1.append(s2);
+          els.miniKin.replaceChildren(line1);
+          if (pathNames) {
+            const line2 = document.createElement("div");
+            line2.className = "hint-muted";
+            line2.textContent = pathNames;
+            els.miniKin.appendChild(line2);
+          }
+          const panel1 = document.createElement("div");
+          panel1.textContent = `${t.call(a.name, b.name)}: ${titleAB} · ${t.call(b.name, a.name)}: ${titleBA}`;
+          $("kinshipPanel").replaceChildren(panel1);
+          if (pathNames) {
+            const panel2 = document.createElement("div");
+            panel2.className = "hint-muted";
+            panel2.textContent = pathNames;
+            $("kinshipPanel").appendChild(panel2);
+          }
+        } else {
+          $("kinshipPanel").textContent = T().kinshipHint;
+        }
+      }
+
+      function cancelSpin() {
+        if (spinFrame) {
+          cancelAnimationFrame(spinFrame);
+          spinFrame = 0;
+        }
+        spinAngle = null;
+      }
+
+      function applyTransform() {
+        const rect = els.canvasArea.getBoundingClientRect();
+        const { w, h } = cardSize();
+        const flat = `translate(${panX}px, ${panY}px) scale(${scale})`;
+        if (isFlat() || pages.length < 2) {
+          els.viewport.style.transform = flat;
+          els.axisLine.hidden = true;
+          els.stage.style.perspective = "";
+          return;
+        }
+        const axisId = curPage().axis;
+        const pos = getLayout(curPage().data).pos;
+        const ax = axisId && pos[axisId] ? panX + (pos[axisId].x + w / 2) * scale : rect.width / 2;
+        const ay = axisId && pos[axisId] ? panY + (pos[axisId].y + h / 2) * scale : rect.height / 2;
+        els.stage.style.perspective = "2200px";
+        els.stage.style.perspectiveOrigin = `${ax}px ${ay}px`;
+        const rot = spinAngle ?? 0;
+        els.viewport.style.transform = rot ? `translateX(${ax}px) rotateY(${rot}deg) translateX(${-ax}px) ${flat}` : flat;
+        els.axisLine.hidden = !axisId;
+        els.axisLine.style.left = `${ax}px`;
+      }
+
+      function spinTo(targetIdx) {
+        if (targetIdx === activeIndex) return;
+        cancelSpin();
+        const dir = targetIdx > activeIndex ? 1 : -1;
+        const start = performance.now();
+        const step = (now) => {
+          const p = Math.min(1, (now - start) / 280);
+          spinAngle = dir * 65 * p;
+          applyTransform();
+          if (p < 1) { spinFrame = requestAnimationFrame(step); return; }
+          activeIndex = targetIdx;
+          spinAngle = -dir * 65;
+          render();
+          const s2 = performance.now();
+          const back = (t2) => {
+            const q = Math.min(1, (t2 - s2) / 300);
+            spinAngle = -dir * 65 * (1 - q);
+            applyTransform();
+            if (q < 1) spinFrame = requestAnimationFrame(back);
+            else { spinAngle = null; spinFrame = 0; applyTransform(); }
+          };
+          spinFrame = requestAnimationFrame(back);
+        };
+        spinFrame = requestAnimationFrame(step);
+      }
+
+      function render() {
+        applyI18n();
+        const data = activeData();
+        const pos = getLayout(data).pos;
+        const path = firstId && secondId ? findPath(firstId, secondId) : null;
+        const hiNodes = new Set(path || []);
+        const hiEdges = new Set();
+        if (path) {
+          for (let i = 0; i < path.length - 1; i++) {
+            const a = path[i], b = path[i + 1];
+            hiEdges.add(`p:${a}:${b}`); hiEdges.add(`p:${b}:${a}`);
+            hiEdges.add(`s:${[a, b].sort().join(":")}`);
+          }
+        }
+        drawLayer(els.edgesLayer, els.nodesLayer, data, pos, hiNodes, hiEdges);
+        renderPlaneBar();
+        renderMiniKin();
+        applyTransform();
+      }
+
+      function toggleSelection(id) {
+        if (firstId === id) { firstId = secondId; secondId = null; }
+        else if (secondId === id) { secondId = null; }
+        else if (!firstId) firstId = id;
+        else secondId = id;
+        render();
+      }
+
+      function fitAll() {
+        cancelSpin();
+        const data = activeData();
+        const { w, h } = cardSize();
+        const coords = Object.values(getLayout(data).pos);
+        if (!coords.length) return;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const c of coords) {
+          minX = Math.min(minX, c.x); minY = Math.min(minY, c.y);
+          maxX = Math.max(maxX, c.x + w); maxY = Math.max(maxY, c.y + h);
+        }
+        const rect = els.canvasArea.getBoundingClientRect();
+        const availableW = Math.max(120, rect.width - 120);
+        const availableH = Math.max(120, rect.height - 150);
+        scale = Math.min(1.15, Math.max(MIN_SCALE, Math.min(availableW / Math.max(200, maxX - minX), availableH / Math.max(160, maxY - minY))));
+        panX = rect.width / 2 - ((minX + maxX) / 2) * scale;
+        panY = rect.height / 2 - ((minY + maxY) / 2) * scale;
+        applyTransform();
+      }
+
+      function centerOnCenter() {
+        cancelSpin();
+        const data = activeData();
+        const { w, h } = cardSize();
+        const pos = getLayout(data).pos[data.centerId];
+        if (!pos) return fitAll();
+        const rect = els.canvasArea.getBoundingClientRect();
+        scale = 1;
+        panX = rect.width / 2 - (pos.x + w / 2);
+        panY = rect.height / 2 - (pos.y + h / 2);
+        applyTransform();
+      }
+
+      function syncPhotoPreview() {
+        const preview = $("editPhotoPreview");
+        preview.replaceChildren();
+        const has = isValidPhotoDataUrl(editorDraftPhoto);
+        if (has) {
+          const img = document.createElement("img");
+          img.src = editorDraftPhoto;
+          img.alt = "";
+          preview.appendChild(img);
+        } else {
+          preview.textContent = T().noPhoto;
+        }
+        $("removePhotoBtn").disabled = !has;
+        $("editUsePhotoCard").disabled = !has;
+        if (!has) $("editUsePhotoCard").checked = false;
+      }
+
+      function compressPhotoFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("read error"));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error("image decode error"));
+            img.onload = () => {
+              const maxSide = 360;
+              let { width, height } = img;
+              if (width > maxSide || height > maxSide) {
+                const ratio = maxSide / Math.max(width, height);
+                width = Math.max(1, Math.round(width * ratio));
+                height = Math.max(1, Math.round(height * ratio));
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, width, height);
+              const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+              if (!isValidPhotoDataUrl(dataUrl)) reject(new Error("photo too large"));
+              else resolve(dataUrl);
+            };
+            img.src = String(reader.result || "");
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function openEditor(id) {
+        const p = activeData().people[id];
+        if (!p) return;
+        editorId = id;
+        $("editName").value = p.name || "";
+        $("editGen").value = p.generation || "";
+        $("editGender").value = p.gender || "unknown";
+        $("editBirthYear").value = p.birthYear || "";
+        $("editNote").value = p.note || "";
+        editorDraftPhoto = isValidPhotoDataUrl(p.photo) ? p.photo : null;
+        $("editUsePhotoCard").checked = !!p.usePhotoAsCard && !!editorDraftPhoto;
+        syncPhotoPreview();
+        els.menuDrawer.classList.remove("open");
+        els.editorDrawer.classList.add("open");
+      }
+
+      $("uploadPhotoBtn").addEventListener("click", () => $("photoFileInput").click());
+      $("photoFileInput").addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        try {
+          editorDraftPhoto = await compressPhotoFile(file);
+          syncPhotoPreview();
+        } catch (err) {
+          console.error("照片处理失败", err);
+          toast(T().photoReadFail);
+        }
+      });
+      $("removePhotoBtn").addEventListener("click", () => {
+        editorDraftPhoto = null;
+        syncPhotoPreview();
+      });
+
+      $("openMenuBtn").addEventListener("click", (e) => { e.stopPropagation(); els.editorDrawer.classList.remove("open"); els.menuDrawer.classList.toggle("open"); });
+      $("closeMenuBtn").addEventListener("click", () => els.menuDrawer.classList.remove("open"));
+      $("closeEditorBtn").addEventListener("click", () => els.editorDrawer.classList.remove("open"));
+      $("fitCenterBtn").addEventListener("click", (e) => { e.stopPropagation(); centerOnCenter(); });
+      $("fitAllBtn").addEventListener("click", (e) => { e.stopPropagation(); fitAll(); });
+      $("zoomInBtn").addEventListener("click", () => { scale = Math.min(MAX_SCALE, scale * 1.18); applyTransform(); });
+      $("zoomOutBtn").addEventListener("click", () => { scale = Math.max(MIN_SCALE, scale / 1.18); applyTransform(); });
+      $("clearSelBtn").addEventListener("click", () => { firstId = secondId = null; render(); });
+      $("densityBtn").addEventListener("click", () => {
+        pushHistory();
+        const next = curPage().data.layout.density === "compact" ? "comfortable" : "compact";
+        curPage().data.layout.density = next;
+        commitChange();
+        render(); fitAll();
+      });
+      const toggleMode = () => {
+        cancelSpin();
+        pushHistory();
+        const next = isFlat() ? "axis" : "flat";
+        curPage().data.layout.displayMode = next;
+        commitChange();
+        render(); fitAll();
+        toast(next === "flat" ? T().toastModeFlat : T().toastModeAxis);
+      };
+      $("displayModeBtn").addEventListener("click", toggleMode);
+      $("toggleModeBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleMode(); });
+      $("langSelect").addEventListener("change", (e) => {
+        lang = I18N[e.target.value] ? e.target.value : "zh-CN";
+        try { localStorage.setItem(LANG_KEY, lang); } catch (err) {}
+        render();
+      });
+      let searchTimer = 0;
+      $("searchInput").addEventListener("input", (e) => {
+        searchQuery = e.target.value;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(render, 200);
+      });
+      $("undoBtn").addEventListener("click", () => {
+        if (!historyStack.length) return;
+        redoStack.push({ pages: clone(pages), activeIndex });
+        restoreSnapshot(historyStack.pop());
+      });
+      $("redoBtn").addEventListener("click", () => {
+        if (!redoStack.length) return;
+        historyStack.push({ pages: clone(pages), activeIndex });
+        if (historyStack.length > HISTORY_LIMIT) historyStack.shift();
+        restoreSnapshot(redoStack.pop());
+      });
+      $("resetDemoBtn").addEventListener("click", () => {
+        cancelSpin();
+        pushHistory();
+        pages = clone(DEMO_PAGES);
+        activeIndex = 0;
+        firstId = secondId = editorId = null;
+        commitChange();
+        render(); fitAll();
+      });
+      async function downloadBlob(blob, filename) {
+        if (typeof window.showSaveFilePicker === "function") {
+          try {
+            const ext = (filename.match(/\.[^.]+$/) || [""])[0];
+            const handle = await window.showSaveFilePicker({
+              suggestedName: filename,
+              types: ext ? [{
+                description: ext.slice(1).toUpperCase(),
+                accept: { [blob.type || "application/octet-stream"]: [ext] }
+              }] : undefined
+            });
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            return "saved";
+          } catch (err) {
+            if (err && err.name === "AbortError") return "cancelled";
+            // 当前环境限制 showSaveFilePicker 时自动回退到 <a> 下载
+          }
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return "downloaded";
+      }
+
+      function notifyExportResult(status, label, filename) {
+        if (status === "cancelled") return;
+        if (status === "saved") {
+          toast(`${label}：${filename}`);
+        } else {
+          toast(`${label}：${filename}（请在浏览器「下载」文件夹或 Ctrl+J 查看）`);
+        }
+      }
+
+      function safeFileName(name) {
+        return String(name || "family-tree").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "family-tree";
+      }
+
+      function escapeHtml(s) {
+        return String(s ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function getExportTitle() {
+        return isFlat() && pages.length > 1
+          ? `${pages.map(p => p.name).join(" · ")}（合谱）`
+          : curPage().name;
+      }
+
+      function loadImageForCanvas(src) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      function drawRoundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      async function renderTreeCanvas(data) {
+        const { w, h } = cardSize();
+        const hGap = data.layout.hGap || 200;
+        const pos = getLayout(data).pos;
+        const ids = Object.keys(data.people).filter(id => pos[id]);
+        if (!ids.length) throw new Error("empty tree");
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const id of ids) {
+          const c = pos[id];
+          minX = Math.min(minX, c.x); minY = Math.min(minY, c.y);
+          maxX = Math.max(maxX, c.x + w); maxY = Math.max(maxY, c.y + h);
+        }
+
+        const padX = 56, headerH = 74, padBottom = 56;
+        const logicalW = Math.max(520, maxX - minX + padX * 2);
+        const logicalH = Math.max(300, maxY - minY + headerH + padBottom);
+        const dpr = Math.min(2, Math.max(1.5, window.devicePixelRatio || 2));
+        const maxPixels = 4096;
+        const scaleFactor = Math.min(dpr, maxPixels / Math.max(logicalW, logicalH));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(logicalW * scaleFactor);
+        canvas.height = Math.round(logicalH * scaleFactor);
+        const ctx = canvas.getContext("2d");
+        ctx.scale(scaleFactor, scaleFactor);
+
+        const ox = padX - minX + Math.max(0, (520 - (maxX - minX + padX * 2)) / 2);
+        const oy = headerH - minY;
+
+        // 纸感背景与标题
+        ctx.fillStyle = "#f7f4ed";
+        ctx.fillRect(0, 0, logicalW, logicalH);
+        ctx.fillStyle = "rgba(141, 132, 119, 0.16)";
+        for (let gx = 12; gx < logicalW; gx += 24) {
+          for (let gy = 12; gy < logicalH; gy += 24) {
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+          }
+        }
+
+        const title = getExportTitle();
+        const centerName = data.people[data.centerId]?.name || "";
+        const dateStr = new Date().toISOString().slice(0, 10);
+        ctx.fillStyle = "#24211d";
+        ctx.font = '700 20px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(title, padX, 34);
+        ctx.fillStyle = "#686157";
+        ctx.font = '12px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(`${centerName ? `中心：${centerName} · ` : ""}成员 ${ids.length} 人 · 关系 ${data.relations.length} 条 · ${dateStr}`, padX, 54);
+
+        // 预加载照片
+        const photoImages = new Map();
+        await Promise.all(ids.map(async (id) => {
+          const p = data.people[id];
+          if (isValidPhotoDataUrl(p.photo)) {
+            const img = await loadImageForCanvas(p.photo);
+            if (img) photoImages.set(id, img);
+          }
+        }));
+
+        // 绘制连线
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (const r of data.relations) {
+          const a = r.type === "parent" ? r.parentId : r.a;
+          const b = r.type === "parent" ? r.childId : r.b;
+          if (!pos[a] || !pos[b]) continue;
+          const pA = pos[a], pB = pos[b];
+          ctx.save();
+          ctx.beginPath();
+          if (r.type === "spouse") {
+            const [l, ri] = pA.x <= pB.x ? [pA, pB] : [pB, pA];
+            ctx.strokeStyle = "#c45c5c";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 4]);
+            if (Math.abs(l.y - ri.y) < 1 && ri.x - l.x > hGap * 1.2) {
+              const arcY = l.y + h + 18;
+              ctx.moveTo(ox + l.x + w / 2, oy + l.y + h);
+              ctx.lineTo(ox + l.x + w / 2, oy + arcY);
+              ctx.lineTo(ox + ri.x + w / 2, oy + arcY);
+              ctx.lineTo(ox + ri.x + w / 2, oy + ri.y + h);
+            } else {
+              ctx.moveTo(ox + l.x + w, oy + l.y + h / 2);
+              ctx.lineTo(ox + ri.x, oy + ri.y + h / 2);
+            }
+          } else {
+            ctx.strokeStyle = "#c9c0b1";
+            ctx.lineWidth = 2;
+            const midY = (pA.y + h + pB.y) / 2;
+            ctx.moveTo(ox + pA.x + w / 2, oy + pA.y + h);
+            ctx.lineTo(ox + pA.x + w / 2, oy + midY);
+            ctx.lineTo(ox + pB.x + w / 2, oy + midY);
+            ctx.lineTo(ox + pB.x + w / 2, oy + pB.y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 绘制卡片
+        const titles = buildTitleMap(data);
+        const titleBaseId = (firstId && data.people[firstId]) ? firstId : data.centerId;
+        const t = T();
+        const radius = data.layout.density === "compact" ? 10 : 12;
+        const pad = data.layout.density === "compact" ? 9 : 12;
+
+        for (const id of ids) {
+          const p = data.people[id];
+          const x = ox + pos[id].x;
+          const y = oy + pos[id].y;
+          const img = photoImages.get(id);
+          const asPhotoCard = !!(img && p.usePhotoAsCard);
+
+          ctx.save();
+          ctx.shadowColor = "rgba(36, 33, 29, 0.10)";
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = 3;
+          drawRoundRect(ctx, x, y, w, h, radius);
+          ctx.fillStyle = id === data.centerId ? "#fffdf8" : "#ffffff";
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          drawRoundRect(ctx, x, y, w, h, radius);
+          ctx.clip();
+
+          if (asPhotoCard) {
+            const ratio = Math.max(w / img.width, h / img.height);
+            const dw = img.width * ratio, dh = img.height * ratio;
+            ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+            const grad = ctx.createLinearGradient(0, y + h, 0, y);
+            grad.addColorStop(0, "rgba(20, 17, 14, 0.86)");
+            grad.addColorStop(0.55, "rgba(20, 17, 14, 0.32)");
+            grad.addColorStop(1, "rgba(20, 17, 14, 0.10)");
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, y, w, h);
+          }
+
+          // 徽章
+          let bx = x + pad;
+          const by = y + (data.layout.density === "compact" ? 7 : 9);
+          const badges = [];
+          if (id === firstId) badges.push(["#1", "#e6f0f0", "#2c5e63"]);
+          if (id === secondId) badges.push(["#2", "#faece6", "#9e563a"]);
+          if (id === data.centerId) badges.push([t.centerBadge, "#f2e6d5", "#784c20"]);
+          if (p.trees && p.trees.length > 1) badges.push([t.axisBadge, "#f2ebf6", "#6d4c7d"]);
+          ctx.font = '600 10px "PingFang SC", "Microsoft YaHei", sans-serif';
+          for (const [label, bg, fg] of badges) {
+            const bw = ctx.measureText(label).width + 10;
+            if (bx + bw > x + w - pad) break;
+            drawRoundRect(ctx, bx, by, bw, 15, 7);
+            ctx.fillStyle = bg;
+            ctx.fill();
+            ctx.fillStyle = fg;
+            ctx.fillText(label, bx + 5, by + 11);
+            bx += bw + 4;
+          }
+
+          // 头像缩略图（未设为背景卡片时）
+          let textMaxW = w - pad * 2;
+          if (img && !asPhotoCard) {
+            const avSize = data.layout.density === "compact" ? 28 : 34;
+            const ax = x + w - avSize - 8;
+            const ay = y + 8;
+            ctx.save();
+            drawRoundRect(ctx, ax, ay, avSize, avSize, 7);
+            ctx.clip();
+            const ratio = Math.max(avSize / img.width, avSize / img.height);
+            const dw = img.width * ratio, dh = img.height * ratio;
+            ctx.drawImage(img, ax + (avSize - dw) / 2, ay + (avSize - dh) / 2, dw, dh);
+            ctx.restore();
+            textMaxW -= avSize + 4;
+          }
+
+          const fitText = (str, maxW) => {
+            if (ctx.measureText(str).width <= maxW) return str;
+            let s = str;
+            while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+            return s + "…";
+          };
+
+          // 姓名与元信息
+          const nameY = asPhotoCard ? y + h - 28 : y + (data.layout.density === "compact" ? 42 : 50);
+          ctx.font = '700 15px "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.fillStyle = asPhotoCard ? "#ffffff" : (p.gender === "male" ? "#2b6cb0" : p.gender === "female" ? "#c53030" : "#24211d");
+          ctx.fillText(fitText(p.name, textMaxW), x + pad, nameY);
+
+          const metaY = asPhotoCard ? y + h - 10 : y + (data.layout.density === "compact" ? 61 : 72);
+          ctx.font = '600 12px "PingFang SC", "Microsoft YaHei", sans-serif';
+          let mx = x + pad;
+          if (p.generation) {
+            ctx.fillStyle = asPhotoCard ? "#ffd4b0" : "#9e563a";
+            ctx.fillText(p.generation, mx, metaY);
+            mx += ctx.measureText(p.generation).width + 6;
+          }
+          if (id !== titleBaseId && titles[id]) {
+            ctx.fillStyle = asPhotoCard ? "#bfeae8" : "#2c5e63";
+            ctx.fillText(fitText(titles[id], x + w - pad - mx), mx, metaY);
+          }
+          ctx.restore();
+
+          // 边框
+          drawRoundRect(ctx, x, y, w, h, radius);
+          ctx.lineWidth = (id === firstId || id === secondId || id === data.centerId) ? 2 : 1.5;
+          ctx.strokeStyle = id === firstId ? "#2c5e63" : id === secondId ? "#9e563a" : id === data.centerId ? "#8c6239" : "#e3dcd0";
+          ctx.stroke();
+        }
+
+        return canvas;
+      }
+
+      function buildGenerationSections(data) {
+        const { levels } = getLayout(data);
+        const titles = buildTitleMap(data);
+        const byLevel = new Map();
+        for (const [id, p] of Object.entries(data.people)) {
+          const lvl = levels[id] ?? 0;
+          if (!byLevel.has(lvl)) byLevel.set(lvl, []);
+          byLevel.get(lvl).push(p);
+        }
+        const sortedLevels = [...byLevel.keys()].sort((a, b) => a - b);
+        const baseLvl = sortedLevels[0] ?? 0;
+        const nameOf = (id) => data.people[id]?.name || id;
+        const getRelationsOf = (id) => {
+          const parents = [], spouses = [], children = [];
+          for (const r of data.relations) {
+            if (r.type === "parent") {
+              if (r.childId === id) parents.push(nameOf(r.parentId));
+              if (r.parentId === id) children.push(nameOf(r.childId));
+            } else if (r.type === "spouse") {
+              if (r.a === id) spouses.push(nameOf(r.b));
+              if (r.b === id) spouses.push(nameOf(r.a));
+            }
+          }
+          return { parents, spouses, children };
+        };
+        return sortedLevels.map((lvl, idx) => ({
+          genIndex: idx + 1,
+          offset: lvl - baseLvl,
+          members: byLevel.get(lvl).map(p => ({
+            person: p,
+            title: p.id === data.centerId ? T().self : (titles[p.id] || ""),
+            rel: getRelationsOf(p.id)
+          }))
+        }));
+      }
+
+      function buildDocHtml(data, pngDataUrl, forWord) {
+        const title = getExportTitle();
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const centerName = data.people[data.centerId]?.name || "";
+        const sections = buildGenerationSections(data);
+        const genderText = (g) => g === "male" ? T().male : g === "female" ? T().female : T().unknownGender;
+
+        const rowsHtml = sections.map(sec => `
+          <h2 style="margin:20px 0 8px;font-size:16px;color:#2c5e63;border-bottom:1px solid #d9d0c1;padding-bottom:4px;">第 ${sec.genIndex} 世（${sec.members.length} 人）</h2>
+          <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px;">
+            <thead>
+              <tr style="background:#efeae0;color:#24211d;">
+                ${forWord ? "" : '<th style="border:1px solid #d9d0c1;padding:6px;text-align:center;width:52px;">照片</th>'}
+                <th style="border:1px solid #d9d0c1;padding:6px;text-align:left;">姓名</th>
+                <th style="border:1px solid #d9d0c1;padding:6px;text-align:center;">性别</th>
+                <th style="border:1px solid #d9d0c1;padding:6px;text-align:center;">字辈</th>
+                <th style="border:1px solid #d9d0c1;padding:6px;text-align:center;">出生年</th>
+                <th style="border:1px solid #d9d0c1;padding:6px;text-align:left;">称谓（相对${escapeHtml(centerName || "中心")}）</th>
+                <th style="border:1px solid #d9d0c1;padding:6px;text-align:left;">父母 / 配偶 / 子女</th>
+                <th style="border:1px solid #d9d0c1;padding:6px;text-align:left;">备注</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sec.members.map(({ person: p, title: relTitle, rel }) => {
+                const relParts = [];
+                if (rel.parents.length) relParts.push(`父母：${rel.parents.join("、")}`);
+                if (rel.spouses.length) relParts.push(`配偶：${rel.spouses.join("、")}`);
+                if (rel.children.length) relParts.push(`子女：${rel.children.join("、")}`);
+                const photoCell = forWord ? "" : `<td style="border:1px solid #d9d0c1;padding:4px;text-align:center;">${isValidPhotoDataUrl(p.photo) ? `<img src="${p.photo}" alt="" style="width:36px;height:36px;object-fit:cover;border-radius:6px;" />` : "-"}</td>`;
+                return `<tr>
+                  ${photoCell}
+                  <td style="border:1px solid #d9d0c1;padding:6px;font-weight:700;">${escapeHtml(p.name)}</td>
+                  <td style="border:1px solid #d9d0c1;padding:6px;text-align:center;">${escapeHtml(genderText(p.gender))}</td>
+                  <td style="border:1px solid #d9d0c1;padding:6px;text-align:center;">${escapeHtml(p.generation || "-")}</td>
+                  <td style="border:1px solid #d9d0c1;padding:6px;text-align:center;">${escapeHtml(p.birthYear !== "" ? p.birthYear : "-")}</td>
+                  <td style="border:1px solid #d9d0c1;padding:6px;">${escapeHtml(relTitle || "-")}</td>
+                  <td style="border:1px solid #d9d0c1;padding:6px;">${escapeHtml(relParts.join("；") || "-")}</td>
+                  <td style="border:1px solid #d9d0c1;padding:6px;">${escapeHtml(p.note || "-")}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        `).join("");
+
+        return `<!DOCTYPE html>
+<html${forWord ? ' xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"' : ""} lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #24211d; margin: 24px; line-height: 1.5; }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .meta { color: #686157; font-size: 13px; margin-bottom: 16px; }
+    .tree-img { max-width: 100%; height: auto; border: 1px solid #d9d0c1; border-radius: 8px; margin-bottom: 16px; }
+    @media print { body { margin: 12mm; } }
+  </style>
+</head>
+<body>
+  <h1>${escapeHtml(title)}</h1>
+  <div class="meta">导出日期：${dateStr} · 中心人物：${escapeHtml(centerName || "-")} · 成员：${Object.keys(data.people).length} 人 · 关系：${data.relations.length} 条</div>
+  ${pngDataUrl ? `<img class="tree-img" src="${pngDataUrl}" alt="${escapeHtml(title)}" />` : ""}
+  ${rowsHtml}
+</body>
+</html>`;
+      }
+
+      $("exportBtn").addEventListener("click", async () => {
+        try {
+          const filename = `family-tree-${new Date().toISOString().slice(0, 10)}.json`;
+          const blob = new Blob([JSON.stringify(pages, null, 2)], { type: "application/json;charset=utf-8" });
+          const status = await downloadBlob(blob, filename);
+          notifyExportResult(status, T().exportOk, filename);
+        } catch (err) { console.error(err); toast(T().exportFail); }
+      });
+
+      $("exportPngBtn").addEventListener("click", async () => {
+        try {
+          const canvas = await renderTreeCanvas(activeData());
+          const filename = `${safeFileName(getExportTitle())}-${new Date().toISOString().slice(0, 10)}.png`;
+          canvas.toBlob(async (blob) => {
+            if (!blob) { toast(T().exportFail); return; }
+            const status = await downloadBlob(blob, filename);
+            notifyExportResult(status, T().exportPngOk, filename);
+          }, "image/png");
+        } catch (err) { console.error(err); toast(T().exportFail); }
+      });
+
+      $("exportDocBtn").addEventListener("click", async () => {
+        try {
+          const data = activeData();
+          let pngUrl = "";
+          try { pngUrl = (await renderTreeCanvas(data)).toDataURL("image/png"); } catch (e) {}
+          const html = buildDocHtml(data, pngUrl, true);
+          const filename = `${safeFileName(getExportTitle())}-${new Date().toISOString().slice(0, 10)}.doc`;
+          const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
+          const status = await downloadBlob(blob, filename);
+          notifyExportResult(status, T().exportDocOk, filename);
+        } catch (err) { console.error(err); toast(T().exportFail); }
+      });
+
+      $("exportMdBtn").addEventListener("click", async () => {
+        try {
+          const data = activeData();
+          const title = getExportTitle();
+          const dateStr = new Date().toISOString().slice(0, 10);
+          const centerName = data.people[data.centerId]?.name || "-";
+          const sections = buildGenerationSections(data);
+          const genderText = (g) => g === "male" ? T().male : g === "female" ? T().female : T().unknownGender;
+          const lines = [
+            `# ${title}`,
+            "",
+            `> 导出日期：${dateStr} ｜ 中心人物：${centerName} ｜ 成员：${Object.keys(data.people).length} 人 ｜ 关系：${data.relations.length} 条`,
+            ""
+          ];
+          for (const sec of sections) {
+            lines.push(`## 第 ${sec.genIndex} 世（${sec.members.length} 人）`, "");
+            lines.push(`| 姓名 | 性别 | 字辈 | 出生年 | 称谓 | 亲属关系 | 备注 |`);
+            lines.push(`| --- | --- | --- | --- | --- | --- | --- |`);
+            for (const { person: p, title: relTitle, rel } of sec.members) {
+              const relParts = [];
+              if (rel.parents.length) relParts.push(`父母：${rel.parents.join("、")}`);
+              if (rel.spouses.length) relParts.push(`配偶：${rel.spouses.join("、")}`);
+              if (rel.children.length) relParts.push(`子女：${rel.children.join("、")}`);
+              const esc = (v) => String(v ?? "-").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+              lines.push(`| ${esc(p.name)} | ${esc(genderText(p.gender))} | ${esc(p.generation || "-")} | ${esc(p.birthYear !== "" ? p.birthYear : "-")} | ${esc(relTitle || "-")} | ${esc(relParts.join("；") || "-")} | ${esc(p.note || "-")} |`);
+            }
+            lines.push("");
+          }
+          const filename = `${safeFileName(title)}-${dateStr}.md`;
+          const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+          const status = await downloadBlob(blob, filename);
+          notifyExportResult(status, T().exportMdOk, filename);
+        } catch (err) { console.error(err); toast(T().exportFail); }
+      });
+
+      $("exportPdfBtn").addEventListener("click", async () => {
+        try {
+          const data = activeData();
+          const pngUrl = (await renderTreeCanvas(data)).toDataURL("image/png");
+          const win = window.open("", "_blank");
+          if (!win) { toast(T().printBlocked); return; }
+          win.document.open();
+          win.document.write(buildDocHtml(data, pngUrl, false));
+          win.document.close();
+          setTimeout(() => { win.focus(); win.print(); }, 260);
+        } catch (err) { console.error(err); toast(T().exportFail); }
+      });
+      $("importBtn").addEventListener("click", () => $("importFileInput").click());
+      $("importFileInput").addEventListener("change", (e) => {
+        const input = e.target;
+        const f = input.files?.[0];
+        if (!f) return;
+        input.value = "";
+        if (f.size > IMPORT_LIMIT_BYTES) { toast(T().importTooLarge); return; }
+        const r = new FileReader();
+        r.onerror = () => toast(T().importReadErr);
+        r.onload = () => {
+          try {
+            const parsed = JSON.parse(String(r.result || ""));
+            const cleaned = sanitizePages(parsed);
+            const merged = mergeImportedPages(pages, cleaned);
+            pushHistory();
+            pages = merged.pages;
+            if (merged.firstNewIndex >= 0) activeIndex = merged.firstNewIndex;
+            firstId = secondId = null;
+            const savedOk = commitChange();
+            cancelSpin();
+            render(); fitAll();
+            toast(savedOk ? T().importDone(merged.stats) : T().importDoneNoStorage(merged.stats));
+          } catch (err) {
+            console.error("族谱导入失败", err);
+            toast(T().importFail + (err?.message ? `：${err.message}` : ""));
+          }
+        };
+        r.readAsText(f, "UTF-8");
+      });
+
+      $("savePersonBtn").addEventListener("click", () => {
+        if (!editorId) return;
+        const birthInput = $("editBirthYear").value.trim();
+        const birthValue = birthInput ? Number(birthInput) : "";
+        if (birthInput && (!Number.isInteger(birthValue) || birthValue < 0 || birthValue > 3000)) {
+          toast(T().birthYearErr); return;
+        }
+        pushHistory();
+        const patch = {
+          name: $("editName").value.trim() || T().unnamed,
+          generation: $("editGen").value.trim(),
+          gender: $("editGender").value,
+          birthYear: birthValue,
+          note: $("editNote").value.trim(),
+          photo: editorDraftPhoto || "",
+          usePhotoAsCard: !!(editorDraftPhoto && $("editUsePhotoCard").checked)
+        };
+        for (const pg of pages) {
+          if (pg.data.people[editorId]) {
+            Object.assign(pg.data.people[editorId], patch);
+            if (!patch.photo) {
+              delete pg.data.people[editorId].photo;
+              delete pg.data.people[editorId].usePhotoAsCard;
+            }
+          }
+        }
+        commitChange();
+        render(); toast(T().saved);
+      });
+
+      function splitPageByCenter(page, centerId) {
+        const d = page.data;
+        if (!centerId || !d.people[centerId]) return { split: false };
+        const people = d.people;
+        const relations = d.relations;
+
+        const bloodAdj = new Map(Object.keys(people).map(id => [id, []]));
+        for (const r of relations) {
+          if (r.type === "parent" && bloodAdj.has(r.parentId) && bloodAdj.has(r.childId)) {
+            bloodAdj.get(r.parentId).push(r.childId);
+            bloodAdj.get(r.childId).push(r.parentId);
+          }
+        }
+
+        const inMainBlood = new Set([centerId]);
+        const q = [centerId];
+        for (let head = 0; head < q.length; head++) {
+          const cur = q[head];
+          for (const nxt of bloodAdj.get(cur) || []) {
+            if (!inMainBlood.has(nxt)) { inMainBlood.add(nxt); q.push(nxt); }
+          }
+        }
+
+        const outsiders = Object.keys(people).filter(id => !inMainBlood.has(id));
+        if (!outsiders.length) return { split: false };
+
+        const bridgeIds = [];
+        for (const r of relations) {
+          if (r.type !== "spouse") continue;
+          if (inMainBlood.has(r.a) && !inMainBlood.has(r.b)) bridgeIds.push(r.b);
+          if (inMainBlood.has(r.b) && !inMainBlood.has(r.a)) bridgeIds.push(r.a);
+        }
+        const uniqueBridges = [...new Set(bridgeIds)];
+        if (!uniqueBridges.length) return { split: false };
+
+        const outsiderSet = new Set(outsiders);
+        const hasExternalBlood = relations.some(r =>
+          r.type === "parent" && outsiderSet.has(r.parentId) && outsiderSet.has(r.childId)
+        );
+        if (!hasExternalBlood) return { split: false };
+
+        const axisId = uniqueBridges[0];
+        const axisPerson = people[axisId];
+        const mainName = page.name;
+        const otherLead = outsiders.find(id => id !== axisId) || axisId;
+        const otherSurname = (people[otherLead]?.name || "").slice(0, 1) || "外";
+        const otherName = `${otherSurname}氏族谱`;
+
+        const mainPeopleIds = new Set([...inMainBlood, axisId]);
+        const mainPeople = Object.create(null);
+        for (const id of mainPeopleIds) {
+          mainPeople[id] = clone(people[id]);
+          if (id === axisId) {
+            mainPeople[id].trees = Array.from(new Set([...(mainPeople[id].trees || []), mainName, otherName]));
+          }
+        }
+        const mainRelations = relations.filter(r =>
+          r.type === "parent"
+            ? mainPeopleIds.has(r.parentId) && mainPeopleIds.has(r.childId)
+            : mainPeopleIds.has(r.a) && mainPeopleIds.has(r.b)
+        );
+
+        const otherPeople = Object.create(null);
+        for (const id of outsiderSet) {
+          otherPeople[id] = clone(people[id]);
+          if (id === axisId) {
+            otherPeople[id].trees = Array.from(new Set([...(otherPeople[id].trees || []), mainName, otherName]));
+          }
+        }
+        const otherRelations = relations.filter(r =>
+          r.type === "parent"
+            ? outsiderSet.has(r.parentId) && outsiderSet.has(r.childId)
+            : outsiderSet.has(r.a) && outsiderSet.has(r.b)
+        );
+
+        const newPageId = generateId("p_split_");
+        const mainPage = {
+          id: page.id,
+          name: mainName,
+          axis: axisId,
+          data: {
+            centerId,
+            layout: { ...clone(d.layout), displayMode: "axis" },
+            people: mainPeople,
+            relations: mainRelations
+          }
+        };
+        const otherPage = {
+          id: newPageId,
+          name: otherName,
+          axis: axisId,
+          data: {
+            centerId: axisId,
+            layout: { ...clone(d.layout), displayMode: "axis" },
+            people: otherPeople,
+            relations: otherRelations
+          }
+        };
+        return { split: true, mainPage, otherPage, axisName: axisPerson?.name || axisId };
+      }
+
+      $("setCenterBtn").addEventListener("click", () => {
+        if (!editorId) return;
+        pushHistory();
+        const pg = curPage();
+        if (pg.data.people[editorId]) {
+          pg.data.centerId = editorId;
+          const res = splitPageByCenter(pg, editorId);
+          if (res.split) {
+            pages[activeIndex] = res.mainPage;
+            pages.splice(activeIndex + 1, 0, res.otherPage);
+            commitChange();
+            render(); centerOnCenter();
+            toast(T().splitDone(res.mainPage.name, res.otherPage.name, res.axisName));
+            return;
+          }
+        }
+        commitChange();
+        render(); centerOnCenter();
+      });
+      $("deletePersonBtn").addEventListener("click", () => {
+        if (!editorId) return;
+        const linkedPages = pages.filter(pg => pg.data.people[editorId]);
+        if (!linkedPages.length) return;
+        const label = activeData().people[editorId]?.name || editorId;
+        if (!window.confirm(T().deleteConfirm(label, linkedPages.length))) return;
+        pushHistory();
+        for (const pg of linkedPages) {
+          delete pg.data.people[editorId];
+          pg.data.relations = pg.data.relations.filter((r) => ![r.parentId, r.childId, r.a, r.b].includes(editorId));
+          if (pg.data.centerId === editorId) pg.data.centerId = Object.keys(pg.data.people)[0] || null;
+          if (pg.axis === editorId) pg.axis = null;
+        }
+        els.editorDrawer.classList.remove("open");
+        firstId = secondId = editorId = null;
+        commitChange();
+        render(); fitAll();
+      });
+      $("addRelativeBtn").addEventListener("click", () => {
+        if (!editorId) return;
+        const name = $("newRelName").value.trim();
+        if (!name) return;
+        // 仅向当前激活谱页（若不包含 editorId 则向其所在首个谱页）添加亲属，避免污染其他分谱
+        const target = curPage().data.people[editorId]
+          ? curPage()
+          : (pages.find((pg) => pg.data.people[editorId]) || curPage());
+        pushHistory();
+        const type = $("newRelType").value;
+        const gender = (type === "father" || type === "son") ? "male" : (type === "mother" || type === "daughter") ? "female" : "unknown";
+        let id;
+        do {
+          id = generateId("p_");
+        } while (pages.some((pg) => pg.data.people[id]));
+        const rel = type === "spouse" ? { type: "spouse", a: editorId, b: id }
+          : (type === "father" || type === "mother") ? { type: "parent", parentId: id, childId: editorId }
+          : { type: "parent", parentId: editorId, childId: id };
+        target.data.people[id] = { id, name, generation: "", gender, birthYear: "", note: "" };
+        target.data.relations.push(rel);
+        $("newRelName").value = "";
+        commitChange();
+        render(); toast(T().saved);
+      });
+
+      let dragging = false, moved = false, startX = 0, startY = 0, holdTimer = 0, holdId = null;
+      const activePointers = new Map();
+      let isPinching = false, pinchLastDist = 0;
+
+      const getPinchInfo = () => {
+        const pts = Array.from(activePointers.values());
+        const p1 = pts[0], p2 = pts[1];
+        return {
+          dist: Math.hypot(p2.x - p1.x, p2.y - p1.y),
+          cx: (p1.x + p2.x) / 2,
+          cy: (p1.y + p2.y) / 2
+        };
+      };
+
+      els.canvasArea.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button, input, select, textarea, .plane-bar, .edge-toggles, .drawer, .mini-kin")) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 2) {
+          clearTimeout(holdTimer);
+          isPinching = true;
+          dragging = false;
+          moved = true;
+          holdId = null;
+          pinchLastDist = getPinchInfo().dist;
+          els.canvasArea.classList.remove("panning");
+          return;
+        }
+        if (activePointers.size > 2) return;
+
+        dragging = true; moved = false; startX = e.clientX; startY = e.clientY;
+        const card = e.target.closest(".node-card");
+        holdId = card ? card.dataset.id : null;
+        clearTimeout(holdTimer);
+        if (holdId) {
+          holdTimer = setTimeout(() => {
+            if (!moved && !isPinching && holdId) { openEditor(holdId); dragging = false; holdId = null; }
+          }, 500);
+        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        if (isPinching && activePointers.size >= 2) {
+          const { dist, cx, cy } = getPinchInfo();
+          if (pinchLastDist > 0 && dist > 0) {
+            const rect = els.canvasArea.getBoundingClientRect();
+            const px = cx - rect.left, py = cy - rect.top;
+            const wx = (px - panX) / scale, wy = (py - panY) / scale;
+            scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * (dist / pinchLastDist)));
+            panX = px - wx * scale;
+            panY = py - wy * scale;
+            applyTransform();
+          }
+          pinchLastDist = dist;
+          return;
+        }
+
+        if (!dragging) return;
+        const dx = e.clientX - startX, dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) > 10) { moved = true; clearTimeout(holdTimer); els.canvasArea.classList.add("panning"); }
+        if (moved) { panX += dx; panY += dy; startX = e.clientX; startY = e.clientY; applyTransform(); }
+      });
+
+      const endPointer = (e, cancelled) => {
+        activePointers.delete(e.pointerId);
+        clearTimeout(holdTimer);
+
+        if (isPinching) {
+          if (activePointers.size < 2) {
+            isPinching = false;
+            pinchLastDist = 0;
+          }
+          dragging = false;
+          holdId = null;
+          els.canvasArea.classList.remove("panning");
+          return;
+        }
+
+        els.canvasArea.classList.remove("panning");
+        if (cancelled || !dragging) {
+          dragging = false;
+          if (cancelled) { moved = false; holdId = null; }
+          return;
+        }
+        dragging = false;
+        if (moved) return;
+        if (holdId) {
+          toggleSelection(holdId);
+        } else {
+          firstId = secondId = null;
+          render();
+        }
+      };
+
+      window.addEventListener("pointerup", (e) => endPointer(e, false));
+      window.addEventListener("pointercancel", (e) => endPointer(e, true));
+      els.canvasArea.addEventListener("keydown", (e) => {
+        const card = e.target.closest(".node-card");
+        if (!card) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleSelection(card.dataset.id);
+        }
+      });
+      els.canvasArea.addEventListener("contextmenu", (e) => {
+        const card = e.target.closest(".node-card");
+        if (card) { e.preventDefault(); openEditor(card.dataset.id); }
+      });
+      els.canvasArea.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const rect = els.canvasArea.getBoundingClientRect();
+        const px = e.clientX - rect.left, py = e.clientY - rect.top;
+        const wx = (px - panX) / scale, wy = (py - panY) / scale;
+        scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * Math.exp(-e.deltaY * 0.0012)));
+        panX = px - wx * scale;
+        panY = py - wy * scale;
+        applyTransform();
+      }, { passive: false });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          els.menuDrawer.classList.remove("open");
+          els.editorDrawer.classList.remove("open");
+        }
+      });
+
+      render();
+      setTimeout(fitAll, 30);
+    })();
+  </script>
+</body>
+</html>
