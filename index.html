@@ -505,7 +505,8 @@
           menuTitle: "菜单与工具", close: "关闭", editorTitle: "修改成员信息",
           searchPlaceholder: "搜索姓名或字辈…", densityCozy: "密度：舒展", densityCompact: "密度：紧凑",
           clearSel: "清空选择", modeAxis: "显示：立体轴旋转", modeFlat: "显示：同一平面",
-          kinshipHint: "单击两人查看传统称谓与路径；长按或右键人物卡片打开修改面板。",
+          kinshipHint: "单击两人查看传统称谓与路径；双击设为中心；长按或右键打开修改面板。",
+          centerSetDone: (name) => `已将「${name}」设为中心人物`,
           undo: "撤销", redo: "重做", resetDemo: "恢复示例", newBlank: "从零新建", exportBtn: "导出 JSON", importBtn: "导入 JSON",
           newBlankConfirm: "确定清除当前页面家谱，从零开始创建自己的家谱吗？此操作可撤销。",
           newBlankTreePrompt: "请输入新家谱名称：",
@@ -545,7 +546,8 @@
           menuTitle: "選單與工具", close: "關閉", editorTitle: "修改成員資訊",
           searchPlaceholder: "搜尋姓名或字輩…", densityCozy: "密度：舒展", densityCompact: "密度：緊湊",
           clearSel: "清除選擇", modeAxis: "顯示：立體軸旋轉", modeFlat: "顯示：同一平面",
-          kinshipHint: "單擊兩人查看傳統稱謂與路徑；長按或右鍵人物卡片開啟修改面板。",
+          kinshipHint: "單擊兩人查看傳統稱謂與路徑；雙擊設為中心；長按或右鍵開啟修改面板。",
+          centerSetDone: (name) => `已將「${name}」設為中心人物`,
           undo: "復原", redo: "重做", resetDemo: "恢復範例", newBlank: "從零新建", exportBtn: "匯出 JSON", importBtn: "匯入 JSON",
           newBlankConfirm: "確定清除目前頁面家譜，從零開始建立自己的家譜嗎？此操作可復原。",
           newBlankTreePrompt: "請輸入新家譜名稱：",
@@ -585,7 +587,8 @@
           menuTitle: "Menu & Tools", close: "Close", editorTitle: "Edit Member",
           searchPlaceholder: "Search name or generation…", densityCozy: "Density: Cozy", densityCompact: "Density: Compact",
           clearSel: "Clear", modeAxis: "View: 3D Axis", modeFlat: "View: Flat Plane",
-          kinshipHint: "Click or press Enter on 2 people for kinship; long-press or right-click a card to edit.",
+          kinshipHint: "Click 2 people for kinship; double-click to set center; long-press or right-click to edit.",
+          centerSetDone: (name) => `"${name}" is now the center person`,
           undo: "Undo", redo: "Redo", resetDemo: "Reset Demo", newBlank: "New Blank", exportBtn: "Export JSON", importBtn: "Import JSON",
           newBlankConfirm: "Clear the current family tree and start from scratch? This can be undone.",
           newBlankTreePrompt: "Enter a name for your new family tree:",
@@ -2722,13 +2725,21 @@
         return { split: true, mainPage, otherPage, axisName: axisPerson?.name || axisId };
       }
 
-      $("setCenterBtn").addEventListener("click", () => {
-        if (!editorId) return;
+      function setCenterPerson(id) {
+        if (!id) return;
+        let targetIdx = curPage().data.people[id] ? activeIndex : pages.findIndex(pg => pg.data.people[id]);
+        if (targetIdx < 0) return;
+        const targetName = pages[targetIdx].data.people[id]?.name || id;
+        cancelSpin();
         pushHistory();
+        const wasFlat = isFlat();
+        activeIndex = targetIdx;
         const pg = curPage();
-        if (pg.data.people[editorId]) {
-          pg.data.centerId = editorId;
-          const res = splitPageByCenter(pg, editorId);
+        pg.data.centerId = id;
+        if (wasFlat) pg.data.layout.displayMode = "flat";
+        firstId = secondId = null;
+        if (!wasFlat) {
+          const res = splitPageByCenter(pg, id);
           if (res.split) {
             pages[activeIndex] = res.mainPage;
             pages.splice(activeIndex + 1, 0, res.otherPage);
@@ -2740,6 +2751,12 @@
         }
         commitChange();
         render(); centerOnCenter();
+        toast(T().centerSetDone(targetName));
+      }
+
+      $("setCenterBtn").addEventListener("click", () => {
+        if (!editorId) return;
+        setCenterPerson(editorId);
       });
       $("deletePersonBtn").addEventListener("click", () => {
         if (!editorId) return;
@@ -2893,6 +2910,15 @@
           e.preventDefault();
           toggleSelection(card.dataset.id);
         }
+      });
+      els.canvasArea.addEventListener("dblclick", (e) => {
+        const card = e.target.closest(".node-card");
+        if (!card) return;
+        e.preventDefault();
+        clearTimeout(holdTimer);
+        dragging = false;
+        holdId = null;
+        setCenterPerson(card.dataset.id);
       });
       els.canvasArea.addEventListener("contextmenu", (e) => {
         const card = e.target.closest(".node-card");
